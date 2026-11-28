@@ -4019,6 +4019,8 @@ async function listManagerProjectAssignments(sql, accountId) {
     FROM manager_projects
     JOIN projects ON projects.id = manager_projects.project_id
     JOIN clients ON clients.id = projects.client_id
+    JOIN users ON users.id = manager_projects.manager_id
+      AND users.account_id = manager_projects.account_id
     WHERE manager_projects.account_id = ${accountId}::uuid
   `;
 }
@@ -4035,7 +4037,8 @@ async function listProjectMembers(sql, accountId) {
     FROM project_members
     JOIN projects ON projects.id = project_members.project_id
     JOIN clients ON clients.id = projects.client_id
-   JOIN users ON users.id = project_members.user_id
+    JOIN users ON users.id = project_members.user_id
+      AND users.account_id = project_members.account_id
     WHERE users.is_active = TRUE
       AND project_members.account_id = ${accountId}::uuid
   `;
@@ -4415,6 +4418,8 @@ async function listManagerAssignmentsForUser(sql, managerId, accountId) {
     FROM manager_projects
     JOIN projects ON projects.id = manager_projects.project_id
     JOIN clients ON clients.id = projects.client_id
+    JOIN users ON users.id = manager_projects.manager_id
+      AND users.account_id = manager_projects.account_id
     WHERE manager_projects.manager_id = ${managerId}
       AND manager_projects.account_id = ${accountId}::uuid
   `;
@@ -4530,6 +4535,8 @@ async function listManagerProjectAssignmentsForManagers(sql, managerIds, account
     FROM manager_projects
     JOIN projects ON projects.id = manager_projects.project_id
     JOIN clients ON clients.id = projects.client_id
+    JOIN users ON users.id = manager_projects.manager_id
+      AND users.account_id = manager_projects.account_id
     WHERE manager_projects.manager_id = ANY(${managerIds})
       AND manager_projects.account_id = ${accountId}::uuid
   `;

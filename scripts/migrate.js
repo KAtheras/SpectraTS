@@ -9,6 +9,7 @@ const migrations = [
   require("../migrations/004_project_closeout"),
   require("../migrations/005_project_plan_approval"),
   require("../migrations/006_weekly_approval_workflow"),
+  require("../migrations/007_validate_assignment_tenant_isolation"),
 ];
 
 async function run() {
