@@ -2564,11 +2564,22 @@
           if (projectPayloadSignature(payload) === savedPayloadSignature) {
             if (projectSaveButton) {
               projectSaveButton.textContent = "Saved";
-              window.setTimeout(() => {
-                if (projectSaveButton?.isConnected) projectSaveButton.textContent = finalConfirmText;
-              }, 900);
             }
-            if (projectCancelButton) projectCancelButton.textContent = "Close";
+            cleanup();
+            resolve({
+              projectName: payload.projectName,
+              budgetAmount: payload.budgetAmount,
+              contractAmount: payload.contractAmount,
+              pricingModel: payload.pricingModel,
+              targetRealizationPct: payload.targetRealizationPct,
+              techAdminFeePctOverride: payload.techAdminFeePctOverride,
+              managerUserIds: payload.managerUserIds,
+              staffUserIds: payload.staffUserIds,
+              projectLeadId: payload.projectLeadId,
+              projectExecutiveId: payload.projectExecutiveId,
+              projectDepartmentId: payload.projectDepartmentId,
+              projectOfficeId: payload.projectOfficeId,
+            });
             return;
           }
           const saved = await persistEditedProject(payload, projectSaveButton);
