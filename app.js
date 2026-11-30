@@ -6776,7 +6776,9 @@
       await mutatePersistentState("submit_week", { weekStart: workflow.weekStart, note: dialog.value }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
-      await loadWeeklyWorkflow(true);
+      weeklyWorkflowOverlay?.remove();
+      weeklyWorkflowOverlay = null;
+      void loadWeeklyWorkflow(true);
       feedback("New records submitted for approval.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
@@ -6805,7 +6807,9 @@
       await mutatePersistentState("review_weekly_package", { packageId, decision, note }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
-      await loadWeeklyWorkflow(true);
+      weeklyWorkflowOverlay?.remove();
+      weeklyWorkflowOverlay = null;
+      void loadWeeklyWorkflow(true);
       feedback(decision === "approve" ? "Weekly package approved." : "Changes requested.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
