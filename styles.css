@@ -7104,6 +7104,23 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-size: 0.72rem;
 }
 
+.inputs-request-note {
+  appearance: none;
+  border: 1px solid #c27632;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, #c27632 10%, var(--panel));
+  color: color-mix(in srgb, #a75f25 82%, var(--ink));
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.inputs-request-note:hover {
+  background: color-mix(in srgb, #c27632 18%, var(--panel));
+}
+
 .weekly-action-bar > .button.weekly-action-submit {
   border-color: #3a8a62 !important;
   background-color: #3a8a62 !important;

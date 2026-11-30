@@ -106,7 +106,15 @@ exports.handler = async function handler(event) {
           CASE WHEN entries.charge_center_id IS NOT NULL THEN COALESCE(cfc.name, entries.project_name, 'Internal') ELSE COALESCE(projects.name, entries.project_name, 'Internal') END AS project,
           entries.project_id AS "projectId", entries.charge_center_id AS "chargeCenterId",
           entries.task, entries.hours::FLOAT8 AS hours, entries.notes, entries.billable,
-          entries.status, entries.created_at AS "createdAt", entries.updated_at AS "updatedAt"
+          entries.status, entries.created_at AS "createdAt", entries.updated_at AS "updatedAt",
+          (
+            SELECT wp.request_note
+            FROM weekly_approval_items wi
+            JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+            WHERE wi.account_id = entries.account_id AND wi.record_type = 'time' AND wi.record_id = entries.id::text
+              AND wp.status = 'changes_requested' AND wp.request_note IS NOT NULL
+            ORDER BY wp.updated_at DESC LIMIT 1
+          ) AS "requestNote"
         FROM entries
         LEFT JOIN users u ON (u.id = entries.user_id OR LOWER(u.display_name) = LOWER(entries.user_name)) AND u.account_id = entries.account_id
         LEFT JOIN clients ON LOWER(clients.name) = LOWER(entries.client_name) AND clients.account_id = entries.account_id
@@ -152,7 +160,15 @@ exports.handler = async function handler(event) {
           expenses.project_name AS "projectName", expenses.expense_date AS "expenseDate",
           expenses.category, expenses.amount::FLOAT8 AS amount, expenses.is_billable AS "isBillable",
           COALESCE(expenses.notes, '') AS notes, expenses.status, expenses.approved_at AS "approvedAt",
-          COALESCE(expenses.created_at, '') AS "createdAt", expenses.updated_at AS "updatedAt"
+          COALESCE(expenses.created_at, '') AS "createdAt", expenses.updated_at AS "updatedAt",
+          (
+            SELECT wp.request_note
+            FROM weekly_approval_items wi
+            JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+            WHERE wi.account_id = expenses.account_id AND wi.record_type = 'expense' AND wi.record_id = expenses.id::text
+              AND wp.status = 'changes_requested' AND wp.request_note IS NOT NULL
+            ORDER BY wp.updated_at DESC LIMIT 1
+          ) AS "requestNote"
         FROM expenses
         LEFT JOIN clients ON LOWER(clients.name) = LOWER(expenses.client_name) AND clients.account_id = expenses.account_id
         LEFT JOIN projects ON projects.client_id = clients.id AND LOWER(projects.name) = LOWER(expenses.project_name)

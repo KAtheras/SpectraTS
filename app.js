@@ -7744,6 +7744,7 @@
           <div class="inputs-month-detail-controls">
             <span class="inputs-time-calendar-detail-chip inputs-time-calendar-detail-chip-status inputs-time-calendar-detail-chip-status-${status}">${status === "approved" ? "Approved" : "Pending"}</span>
             <span class="billable-pill ${billable ? "is-billable" : "is-nonbillable"}">${billable ? "Billable" : "Non-billable"}</span>
+            ${entry?.requestNote ? `<button type="button" class="inputs-request-note" data-inputs-request-note="${escapeHtml(entry?.id || "")}" data-inputs-request-kind="time">Changes requested</button>` : ""}
             <div class="inputs-month-detail-actions">
               <button type="button" class="button button-ghost" data-inputs-month-edit="${escapeHtml(entry?.id || "")}">Edit</button>
               <button type="button" class="button button-ghost button-danger" data-inputs-month-delete="${escapeHtml(entry?.id || "")}">Delete</button>
@@ -7846,6 +7847,7 @@
           <span class="inputs-time-calendar-detail-chip inputs-time-calendar-detail-chip-status inputs-time-calendar-detail-chip-status-${status}">${status === "approved" ? "Approved" : "Pending"}</span>
           <span class="billable-pill ${billable ? "is-billable" : "is-nonbillable"}">${billable ? "Billable" : "Non-billable"}</span>
           <span class="inputs-time-calendar-detail-category">${escapeHtml(expense?.category || "Uncategorized")}</span>
+          ${expense?.requestNote ? `<button type="button" class="inputs-request-note" data-inputs-request-note="${escapeHtml(expense?.id || "")}" data-inputs-request-kind="expense">Changes requested</button>` : ""}
           <div class="inputs-month-detail-actions">
             <button type="button" class="button button-ghost" data-inputs-expense-month-edit="${escapeHtml(expense?.id || "")}">Edit</button>
             <button type="button" class="button button-ghost button-danger" data-inputs-expense-month-delete="${escapeHtml(expense?.id || "")}">Delete</button>
@@ -12627,6 +12629,14 @@
       postHeight();
       return;
     }
+    const requestNoteButton = event.target.closest("[data-inputs-request-note]");
+    if (requestNoteButton) {
+      const id = `${requestNoteButton.dataset.inputsRequestNote || ""}`.trim();
+      const entry = (state.inputsEntries || []).find((item) => `${item?.id || ""}`.trim() === id);
+      if (!entry?.requestNote) return;
+      await appDialog({ title: "Changes requested", message: entry.requestNote, confirmText: "Close", cancelText: "Close" });
+      return;
+    }
     const enterTimeButton = event.target.closest("[data-inputs-month-enter-time]");
     if (enterTimeButton) {
       const selectedDate = `${enterTimeButton.dataset.inputsMonthEnterTime || ""}`.trim();
@@ -12711,6 +12721,14 @@
       state.inputsExpenseSelectedDate = `${dayButton.dataset.inputsExpenseMonthDay || ""}`.trim();
       renderInputsExpenseMonthHistory();
       postHeight();
+      return;
+    }
+    const requestNoteButton = event.target.closest("[data-inputs-request-note]");
+    if (requestNoteButton) {
+      const id = `${requestNoteButton.dataset.inputsRequestNote || ""}`.trim();
+      const expense = (state.inputsExpenses || []).find((item) => `${item?.id || ""}`.trim() === id);
+      if (!expense?.requestNote) return;
+      await appDialog({ title: "Changes requested", message: expense.requestNote, confirmText: "Close", cancelText: "Close" });
       return;
     }
     const enterButton = event.target.closest("[data-inputs-expense-month-enter]");
