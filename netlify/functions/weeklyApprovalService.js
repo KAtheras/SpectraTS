@@ -303,13 +303,12 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
   `;
   if (decision === "approve" && timeIds.length) {
     const deletionRevisions = await sql`
-      SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
-      FROM audit_log
+      SELECT id::text AS "revisionEntryId",
+        split_part(split_part(notes, '[Deletion requested for approved entry ', 2), ']', 1) AS "originalEntryId"
+      FROM entries
       WHERE account_id = ${accountId}::uuid
-        AND entity_type = 'time_entry'
-        AND action = 'revision_requested'
-        AND entity_id = ANY(${timeIds})
-        AND after_json->>'revisionType' = 'deletion'
+        AND id::text = ANY(${timeIds})
+        AND notes LIKE '[Deletion requested for approved entry %]%'
     `;
     for (const revision of deletionRevisions) {
       const originalEntryId = text(revision.originalEntryId);
