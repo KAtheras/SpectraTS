@@ -4871,6 +4871,37 @@ async function loadState(sql, currentUser, options = {}) {
   const accountId = normalizedUser?.accountId || (await ensureDefaultAccount(sql));
   const accountUuid = accountId ? `${accountId}` : accountId;
   await ensureNotificationRulesForAccount(sql, accountUuid);
+  // Earlier deletion approvals completed their package without retiring the
+  // original entry and its temporary deletion-request row. Reconcile only
+  // those fully approved requests as state is loaded; pending requests remain
+  // untouched for the reviewer.
+  await sql`
+    WITH approved_deletions AS (
+      SELECT e.id::text AS "revisionEntryId",
+        split_part(split_part(e.notes, '[Deletion requested for approved entry ', 2), ']', 1) AS "originalEntryId"
+      FROM entries e
+      JOIN weekly_approval_items wi
+        ON wi.account_id = e.account_id
+       AND wi.record_type = 'time'
+       AND wi.record_id = e.id::text
+      JOIN weekly_approval_packages wp
+        ON wp.account_id = wi.account_id
+       AND wp.id = wi.package_id
+       AND wp.status = 'approved'
+      WHERE e.account_id = ${accountUuid}::uuid
+        AND e.deleted_at IS NULL
+        AND e.notes LIKE '[Deletion requested for approved entry %]%'
+    )
+    UPDATE entries target
+    SET deleted_at = NOW(), updated_at = NOW()
+    WHERE target.account_id = ${accountUuid}::uuid
+      AND target.deleted_at IS NULL
+      AND target.id::text IN (
+        SELECT "revisionEntryId" FROM approved_deletions
+        UNION
+        SELECT "originalEntryId" FROM approved_deletions
+      )
+  `;
   const accountRow =
     accountUuid &&
     (
