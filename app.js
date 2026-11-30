@@ -16319,11 +16319,11 @@
     const openButton = event.target.closest("[data-weekly-open]");
     if (openButton) {
       const requestedWeekStart = `${openButton.dataset.weeklyOpenWeek || ""}`.trim();
-      if (requestedWeekStart && requestedWeekStart !== state.weeklyWorkflow?.weekStart) {
+      if (requestedWeekStart) {
         state.weeklyWeekStart = requestedWeekStart;
-        state.weeklyWorkflow = null;
-        await loadWeeklyWorkflow(true);
       }
+      state.weeklyWorkflow = null;
+      await loadWeeklyWorkflow(true);
       openWeeklyWorkflowModal(openButton.dataset.weeklyOpen);
       return;
     }
