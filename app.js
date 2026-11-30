@@ -6718,8 +6718,14 @@
 
   function weeklyReviewsMarkup(workflow) {
     const queue = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue : [];
+    const revisionLabel = (item) => {
+      const revisionItem = (Array.isArray(item?.items) ? item.items : []).find((record) => record?.isRevision || record?.revisionOfEntryId);
+      if (!revisionItem) return "";
+      if (revisionItem.revisionType === "deletion") return "Deletion of approved time";
+      return revisionItem.recordType === "expense" ? "Revision of approved expense" : "Revision of approved time";
+    };
     const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item">
-      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${(Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? `<span class="weekly-revision-badge">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Deletion of approved time" : "Revision of approved time"}</span>` : ""}</div>
+      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${revisionLabel(item) ? `<span class="weekly-revision-badge">${escapeHtml(revisionLabel(item))}</span>` : ""}</div>
       <div class="weekly-review-counts"><span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span><span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span></div>
       <details class="weekly-review-details"><summary>View entries</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
       <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Approve deletion" : (Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>
@@ -7475,8 +7481,8 @@
           refs.dialogCancel.disabled = true;
           refs.dialogCancel.textContent = "Saving...";
           try {
-            await mutatePersistentState("update_expense", payload);
-            feedback("Note saved.", false);
+            const result = await mutatePersistentState("update_expense", payload);
+            feedback(result?.revisionDraft ? "Expense-note revision saved. Submit it when it is ready for review." : "Note saved.", false);
           } catch (error) {
             feedback(error.message || "Unable to save note.", true);
             cleanup();
@@ -9265,7 +9271,6 @@
       }
 
       const nextExpenseId = String(nextExpense.id || "").trim();
-      feedback("Expense saved.", false);
       if (nextExpenseId) {
         const preservedExpenses = existingExpenses.filter(
           (item) => String(item?.id || "").trim() !== nextExpenseId
@@ -9292,7 +9297,20 @@
           ? { expense: nextExpense }
           : { expense: nextExpense, actingAsUserId },
         { skipHydrate: true, refreshState: false, returnState: false }
-      ).catch((error) => {
+      ).then((result) => {
+        if (result?.revisionDraft && result?.revisionExpenseId) {
+          const revisionExpenseId = String(result.revisionExpenseId).trim();
+          if (revisionExpenseId) {
+            row.dataset.entryId = revisionExpenseId;
+            state.expenses = (Array.isArray(state.expenses) ? state.expenses : []).map((item) =>
+              String(item?.id || "").trim() === nextExpenseId
+                ? { ...item, ...nextExpense, id: revisionExpenseId }
+                : item
+            );
+          }
+        }
+        feedback(result?.revisionDraft ? "Expense revision saved. Submit it when it is ready for review." : "Expense saved.", false);
+      }).catch((error) => {
         if (nextExpenseId) {
           const latestExpenses = Array.isArray(state.expenses) ? state.expenses : [];
           const withoutOptimistic = latestExpenses.filter(

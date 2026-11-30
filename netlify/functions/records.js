@@ -159,6 +159,18 @@ exports.handler = async function handler(event) {
         LEFT JOIN users u ON u.id = expenses.user_id AND u.account_id = expenses.account_id
         WHERE expenses.account_id = ${accountId}::uuid AND expenses.deleted_at IS NULL
           AND expenses.expense_date BETWEEN ${from} AND ${to}
+          AND NOT EXISTS (
+            SELECT 1
+            FROM audit_log revision_audit
+            JOIN expenses revision_expense
+              ON revision_expense.account_id = revision_audit.account_id
+             AND revision_expense.id::text = revision_audit.entity_id
+             AND revision_expense.deleted_at IS NULL
+            WHERE revision_audit.account_id = expenses.account_id
+              AND revision_audit.entity_type = 'expense'
+              AND revision_audit.action = 'revision_requested'
+              AND revision_audit.after_json->>'revisionOfExpenseId' = expenses.id::text
+          )
           AND (
             ${canViewAll}
             OR expenses.user_id = ${userId}

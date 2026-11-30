@@ -85,21 +85,25 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
     `,
   ]);
   const records = [...timeRows, ...expenseRows];
-  const timeIds = records.filter((record) => record.recordType === "time").map((record) => text(record.id)).filter(Boolean);
-  if (!timeIds.length) return records;
+  const recordIds = records.map((record) => text(record.id)).filter(Boolean);
+  if (!recordIds.length) return records;
   // A revision draft replaces its approved source for totals and submission.
   // The source remains in storage as the approval baseline, not additional time.
   const revisionRows = await sql`
-    SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
+    SELECT entity_type AS "entityType", entity_id AS "revisionId",
+      COALESCE(after_json->>'revisionOfEntryId', after_json->>'revisionOfExpenseId') AS "originalId"
     FROM audit_log
     WHERE account_id = ${accountId}::uuid
-      AND entity_type = 'time_entry'
+      AND entity_type IN ('time_entry', 'expense')
       AND action = 'revision_requested'
-      AND entity_id = ANY(${timeIds})
-      AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
+      AND entity_id = ANY(${recordIds})
+      AND (entity_type <> 'time_entry' OR COALESCE(after_json->>'revisionType', '') <> 'deletion')
   `;
-  const replacedEntryIds = new Set(revisionRows.map((row) => text(row.originalEntryId)).filter(Boolean));
-  return records.filter((record) => record.recordType !== "time" || !replacedEntryIds.has(text(record.id)));
+  const replacedRecordKeys = new Set(revisionRows.map((row) => {
+    const recordType = text(row.entityType) === "expense" ? "expense" : "time";
+    return `${recordType}:${text(row.originalId)}`;
+  }).filter((key) => !key.endsWith(":")));
+  return records.filter((record) => !replacedRecordKeys.has(`${text(record.recordType)}:${text(record.id)}`));
 }
 
 async function assertRecordEditable(sql, { accountId, memberUserId, recordType, recordId, recordDate, projectId }) {
@@ -363,6 +367,25 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
       approved_at = ${decision === "approve" ? new Date().toISOString() : null}, updated_at = ${new Date().toISOString()}
     WHERE account_id = ${accountId}::uuid AND id::text = ANY(${expenseIds})
   `;
+  if (decision === "approve" && expenseIds.length) {
+    const approvedExpenseRevisions = await sql`
+      SELECT after_json->>'revisionOfExpenseId' AS "originalExpenseId"
+      FROM audit_log
+      WHERE account_id = ${accountId}::uuid
+        AND entity_type = 'expense'
+        AND action = 'revision_requested'
+        AND entity_id = ANY(${expenseIds})
+    `;
+    for (const revision of approvedExpenseRevisions) {
+      const originalExpenseId = text(revision.originalExpenseId);
+      if (!originalExpenseId) continue;
+      await sql`
+        UPDATE expenses
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${originalExpenseId} AND deleted_at IS NULL
+      `;
+    }
+  }
   const statuses = await sql`SELECT status FROM weekly_approval_packages WHERE account_id = ${accountId}::uuid AND submission_id = ${approvalPackage.submission_id}`;
   const derivedStatus = deriveSubmissionStatus(statuses.map((row) => row.status));
   const submissionStatus = derivedStatus;
@@ -473,34 +496,34 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       COALESCE(e.project_name, x.project_name) AS "projectName",
       e.task, COALESCE(e.notes, x.notes, '') AS notes,
       COALESCE(e.hours, 0)::FLOAT8 AS hours, COALESCE(x.amount, 0)::FLOAT8 AS amount,
-      CASE WHEN wi.record_type = 'time' THEN (
-        SELECT al.after_json->>'revisionOfEntryId'
+      (
+        SELECT COALESCE(al.after_json->>'revisionOfEntryId', al.after_json->>'revisionOfExpenseId')
         FROM audit_log al
         WHERE al.account_id = wi.account_id
-          AND al.entity_type = 'time_entry'
+          AND al.entity_type = CASE WHEN wi.record_type = 'expense' THEN 'expense' ELSE 'time_entry' END
           AND al.entity_id = wi.record_id
           AND al.action = 'revision_requested'
         ORDER BY al.changed_at DESC
         LIMIT 1
-      ) ELSE NULL END AS "revisionOfEntryId"
-      , CASE WHEN wi.record_type = 'time' THEN (
+      ) AS "revisionOfEntryId"
+      , (
         SELECT al.after_json->>'revisionType'
         FROM audit_log al
         WHERE al.account_id = wi.account_id
-          AND al.entity_type = 'time_entry'
+          AND al.entity_type = CASE WHEN wi.record_type = 'expense' THEN 'expense' ELSE 'time_entry' END
           AND al.entity_id = wi.record_id
           AND al.action = 'revision_requested'
         ORDER BY al.changed_at DESC
         LIMIT 1
-      ) ELSE NULL END AS "revisionType"
-      , CASE WHEN wi.record_type = 'time' THEN EXISTS (
+      ) AS "revisionType"
+      , EXISTS (
         SELECT 1
         FROM audit_log al
         WHERE al.account_id = wi.account_id
-          AND al.entity_type = 'time_entry'
+          AND al.entity_type = CASE WHEN wi.record_type = 'expense' THEN 'expense' ELSE 'time_entry' END
           AND al.entity_id = wi.record_id
           AND al.action = 'revision_requested'
-      ) ELSE FALSE END AS "isRevision"
+      ) AS "isRevision"
     FROM weekly_approval_items wi
     LEFT JOIN entries e ON wi.record_type = 'time' AND e.account_id = wi.account_id AND e.id::text = wi.record_id
     LEFT JOIN expenses x ON wi.record_type = 'expense' AND x.account_id = wi.account_id AND x.id::text = wi.record_id
@@ -534,13 +557,19 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
     .filter((record) => record.recordType === "time")
     .map((record) => text(record.id))
     .filter(Boolean);
-  const draftRevisionRows = unsubmittedTimeIds.length ? await sql`
-    SELECT entity_id AS "entryId"
+  const unsubmittedExpenseIds = unsubmittedRecords
+    .filter((record) => record.recordType === "expense")
+    .map((record) => text(record.id))
+    .filter(Boolean);
+  const draftRevisionRows = unsubmittedTimeIds.length || unsubmittedExpenseIds.length ? await sql`
+    SELECT entity_id AS id
     FROM audit_log
     WHERE account_id = ${accountId}::uuid
-      AND entity_type = 'time_entry'
       AND action = 'revision_requested'
-      AND entity_id = ANY(${unsubmittedTimeIds})
+      AND (
+        (entity_type = 'time_entry' AND entity_id = ANY(${unsubmittedTimeIds.length ? unsubmittedTimeIds : [""]}))
+        OR (entity_type = 'expense' AND entity_id = ANY(${unsubmittedExpenseIds.length ? unsubmittedExpenseIds : [""]}))
+      )
   ` : [];
   const unsubmittedWeekRows = await sql`
     SELECT DISTINCT TO_CHAR(record_date - (EXTRACT(ISODOW FROM record_date)::INT - 1), 'YYYY-MM-DD') AS "weekStart"

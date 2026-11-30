@@ -6100,6 +6100,22 @@ async function loadState(sql, currentUser, options = {}) {
     entries = entries.filter((entry) => !replacedEntryIds.has(normalizeText(entry?.id)));
   }
 
+  if (includeRecords && expenses.length) {
+    const expenseIds = expenses.map((expense) => normalizeText(expense?.id)).filter(Boolean);
+    const revisionRows = await sql`
+      SELECT after_json->>'revisionOfExpenseId' AS "originalExpenseId"
+      FROM audit_log
+      WHERE account_id = ${accountUuid}::uuid
+        AND entity_type = 'expense'
+        AND action = 'revision_requested'
+        AND entity_id = ANY(${expenseIds})
+    `;
+    const replacedExpenseIds = new Set(
+      revisionRows.map((row) => normalizeText(row.originalExpenseId)).filter(Boolean)
+    );
+    expenses = expenses.filter((expense) => !replacedExpenseIds.has(normalizeText(expense?.id)));
+  }
+
   const ledProjectReferenceUserIds = new Set();
   const ledProjectRateUserIds = new Set();
   const actorPlanningRoleProjectIds = Array.from(new Set([

@@ -3964,7 +3964,7 @@ async function updateExpense(sql, payload, currentUser, accountId) {
   if (!targetUser) {
     return errorResponse(404, "Team member not found.");
   }
-  await assertWeeklyRecordEditable(sql, {
+  const weeklyEditState = await assertWeeklyRecordEditable(sql, {
     accountId,
     memberUserId: targetUser.id,
     recordType: "expense",
@@ -4015,8 +4015,10 @@ async function updateExpense(sql, payload, currentUser, accountId) {
   const billableChanged = previousBillable !== nextBillable;
   const existingStatus = normalizeStatus(existing.status);
   const actorCanApprove = !isStaff(authorityUser);
+  const revisionOfExpenseId = weeklyEditState?.status === "approved" ? id : "";
+  const revisionExpenseId = revisionOfExpenseId ? randomId() : id;
   const nextStatus =
-    existingStatus === "approved" && billableChanged && !actorCanApprove
+    revisionOfExpenseId || (existingStatus === "approved" && billableChanged && !actorCanApprove)
       ? "pending"
       : existing.status;
   const nextApprovedAt =
@@ -4047,7 +4049,15 @@ async function updateExpense(sql, payload, currentUser, accountId) {
     category: safeExpense.category,
   });
 
-  const writeQuery = sql`
+  const writeQuery = revisionOfExpenseId ? sql`
+    INSERT INTO expenses (
+      id, account_id, user_id, client_name, project_name, expense_date,
+      category, amount, is_billable, notes, status, approved_at, created_at, updated_at
+    ) VALUES (
+      ${revisionExpenseId}, ${accountId}::uuid, ${targetUser.id}, ${safeExpense.clientName}, ${safeExpense.projectName}, ${safeExpense.expenseDate},
+      ${safeExpense.category}, ${normalizeAmount(safeExpense.amount)}, ${isBillable}, ${normalizeText(safeExpense.notes)}, 'pending', NULL, ${now}, ${now}
+    )
+  ` : sql`
     UPDATE expenses
     SET
       user_id = ${targetUser.id},
@@ -4065,11 +4075,13 @@ async function updateExpense(sql, payload, currentUser, accountId) {
       AND account_id = ${accountId}::uuid
   `;
 
+  if (revisionOfExpenseId) afterSnapshot.revisionOfExpenseId = revisionOfExpenseId;
+
   const auditQuery = buildAuditQuery(sql, {
     accountId,
     entityType: "expense",
-    entityId: id,
-    action: "update",
+    entityId: revisionExpenseId,
+    action: revisionOfExpenseId ? "revision_requested" : "update",
     changedByUserId: currentUser.id,
     changedByNameSnapshot: currentUser.displayName,
     targetUserId: targetUser.id,
@@ -4080,6 +4092,10 @@ async function updateExpense(sql, payload, currentUser, accountId) {
     changedFieldsJson: diffKeys(beforeSnapshot || {}, afterSnapshot || {}),
   });
   await sql.transaction([writeQuery, auditQuery]);
+
+  if (revisionOfExpenseId) {
+    return { revisionDraft: true, revisionOfExpenseId, revisionExpenseId };
+  }
 
   if (previousBillable !== nextBillable) {
     const actorUserId = normalizeText(currentUser?.id);
