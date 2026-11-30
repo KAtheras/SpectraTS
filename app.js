@@ -6813,9 +6813,11 @@
       await mutatePersistentState("review_weekly_package", { packageId, decision, note }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
-      weeklyWorkflowOverlay?.remove();
-      weeklyWorkflowOverlay = null;
-      void loadWeeklyWorkflow(true);
+      await loadWeeklyWorkflow(true);
+      if (!Array.isArray(state.weeklyWorkflow?.reviewQueue) || state.weeklyWorkflow.reviewQueue.length === 0) {
+        weeklyWorkflowOverlay?.remove();
+        weeklyWorkflowOverlay = null;
+      }
       feedback(decision === "approve" ? "Weekly package approved." : "Changes requested.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
