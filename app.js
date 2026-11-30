@@ -2033,10 +2033,14 @@
         closeLeadMenu();
       };
       const onLeadMenuPointerDown = (event) => {
-        if (!event.target.closest("[data-project-lead-option-id]")) return;
-        // Keep the search input from blurring and restoring the previous lead
-        // before the option's click handler commits the new selection.
+        const option = event.target.closest("[data-project-lead-option-id]");
+        if (!option) return;
+        // Commit on pointer-down. The input blur happens before click in some
+        // browsers, which otherwise lets the old lead overwrite the selection.
         event.preventDefault();
+        setLeadSelectionById(String(option.dataset.projectLeadOptionId || "").trim());
+        closeLeadMenu();
+        window.setTimeout(syncProjectSaveButtonState, 0);
       };
       const onLeadToggleClick = (event) => {
         event.preventDefault();
