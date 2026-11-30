@@ -4142,7 +4142,8 @@ async function deleteExpense(sql, payload, currentUser, accountId) {
   }
 
   const rows = await sql`
-    SELECT id, user_id, expense_date, client_name, project_name
+    SELECT id, user_id, expense_date, client_name, project_name, category, amount,
+      is_billable, notes, status, charge_center_id
     FROM expenses
     WHERE id = ${id}
       AND account_id = ${accountId}::uuid
@@ -4154,7 +4155,7 @@ async function deleteExpense(sql, payload, currentUser, accountId) {
     return errorResponse(404, "Expense not found.");
   }
 
-  await assertWeeklyRecordEditable(sql, {
+  const weeklyEditState = await assertWeeklyRecordEditable(sql, {
     accountId,
     memberUserId: expense.user_id,
     recordType: "expense",
@@ -4226,6 +4227,38 @@ async function deleteExpense(sql, payload, currentUser, accountId) {
     status: expense.status,
     category: expense.category,
   });
+
+  if (weeklyEditState?.status === "approved") {
+    const revisionId = randomId();
+    const now = new Date().toISOString();
+    const deletionNote = `[Deletion requested for approved expense ${id}]${expense.notes ? ` ${expense.notes}` : ""}`;
+    const revisionSnapshot = expenseSnapshot({
+      date: expense.expense_date,
+      userId: expense.user_id,
+      clientId: project?.client_id || null,
+      projectId: project?.id || null,
+      amount: expense.amount,
+      notes: deletionNote,
+      nonbillable: expense.is_billable === 0,
+      status: "pending",
+      category: expense.category,
+    });
+    revisionSnapshot.revisionOfExpenseId = id;
+    revisionSnapshot.revisionType = "deletion";
+    await sql.transaction([
+      sql`
+        INSERT INTO expenses (id, account_id, user_id, client_name, project_name, expense_date, category, amount, is_billable, notes, status, approved_at, created_at, updated_at)
+        VALUES (${revisionId}, ${accountId}::uuid, ${expense.user_id}, ${expense.client_name}, ${expense.project_name}, ${expense.expense_date}, ${expense.category}, ${expense.amount}, ${expense.is_billable}, ${deletionNote}, 'pending', NULL, ${now}, ${now})
+      `,
+      buildAuditQuery(sql, {
+        accountId, entityType: "expense", entityId: revisionId, action: "revision_requested",
+        changedByUserId: currentUser.id, changedByNameSnapshot: currentUser.displayName,
+        targetUserId: expense.user_id, contextClientId: project?.client_id || null, contextProjectId: project?.id || null,
+        beforeJson: null, afterJson: revisionSnapshot, changedFieldsJson: ["revisionOfExpenseId", "revisionType"],
+      }),
+    ]);
+    return { revisionDraft: true, revisionType: "deletion", revisionOfExpenseId: id, revisionExpenseId: revisionId };
+  }
 
   const deletedAt = new Date().toISOString();
   const deleteQuery = sql`

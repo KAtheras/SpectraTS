@@ -97,7 +97,7 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
       AND entity_type IN ('time_entry', 'expense')
       AND action = 'revision_requested'
       AND entity_id = ANY(${recordIds})
-      AND (entity_type <> 'time_entry' OR COALESCE(after_json->>'revisionType', '') <> 'deletion')
+      AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
   `;
   const replacedRecordKeys = new Set(revisionRows.map((row) => {
     const recordType = text(row.entityType) === "expense" ? "expense" : "time";
@@ -375,6 +375,7 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
         AND entity_type = 'expense'
         AND action = 'revision_requested'
         AND entity_id = ANY(${expenseIds})
+        AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
     `;
     for (const revision of approvedExpenseRevisions) {
       const originalExpenseId = text(revision.originalExpenseId);
@@ -383,6 +384,28 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
         UPDATE expenses
         SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
         WHERE account_id = ${accountId}::uuid AND id::text = ${originalExpenseId} AND deleted_at IS NULL
+      `;
+    }
+    const expenseDeletionRevisions = await sql`
+      SELECT id::text AS "revisionExpenseId",
+        split_part(split_part(notes, '[Deletion requested for approved expense ', 2), ']', 1) AS "originalExpenseId"
+      FROM expenses
+      WHERE account_id = ${accountId}::uuid
+        AND id::text = ANY(${expenseIds})
+        AND notes LIKE '[Deletion requested for approved expense %]%'
+    `;
+    for (const revision of expenseDeletionRevisions) {
+      const originalExpenseId = text(revision.originalExpenseId);
+      if (!originalExpenseId) continue;
+      await sql`
+        UPDATE expenses
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${originalExpenseId} AND deleted_at IS NULL
+      `;
+      await sql`
+        UPDATE expenses
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${text(revision.revisionExpenseId)} AND deleted_at IS NULL
       `;
     }
   }

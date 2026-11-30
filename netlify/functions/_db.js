@@ -6109,6 +6109,7 @@ async function loadState(sql, currentUser, options = {}) {
         AND entity_type = 'expense'
         AND action = 'revision_requested'
         AND entity_id = ANY(${expenseIds})
+        AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
     `;
     const replacedExpenseIds = new Set(
       revisionRows.map((row) => normalizeText(row.originalExpenseId)).filter(Boolean)

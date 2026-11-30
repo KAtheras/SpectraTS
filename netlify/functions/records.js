@@ -170,6 +170,7 @@ exports.handler = async function handler(event) {
               AND revision_audit.entity_type = 'expense'
               AND revision_audit.action = 'revision_requested'
               AND revision_audit.after_json->>'revisionOfExpenseId' = expenses.id::text
+              AND COALESCE(revision_audit.after_json->>'revisionType', '') <> 'deletion'
           )
           AND (
             ${canViewAll}
