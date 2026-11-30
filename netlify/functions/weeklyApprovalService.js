@@ -570,9 +570,12 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
   ` : [];
   const records = await loadWeekRecords(sql, { accountId, memberUserId: text(currentUser.id), weekStart, weekEnd });
   const submittedRecordRows = ownRows[0] ? await sql`
-    SELECT record_type AS "recordType", record_id AS "recordId"
-    FROM weekly_approval_items
-    WHERE account_id = ${accountId}::uuid AND submission_id = ${ownRows[0].id}
+    SELECT wi.record_type AS "recordType", wi.record_id AS "recordId"
+    FROM weekly_approval_items wi
+    JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+    WHERE wi.account_id = ${accountId}::uuid
+      AND wi.submission_id = ${ownRows[0].id}
+      AND wp.status <> 'changes_requested'
   ` : [];
   const submittedRecordKeys = new Set(submittedRecordRows.map((item) => `${text(item.recordType)}:${text(item.recordId)}`));
   const unsubmittedRecords = records.filter((record) => !submittedRecordKeys.has(`${text(record.recordType)}:${text(record.id)}`));
