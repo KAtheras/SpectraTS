@@ -7104,6 +7104,21 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-size: 0.72rem;
 }
 
+.button.weekly-workflow-action {
+  border-color: #3a8a62;
+  background: #3a8a62;
+  color: #fff;
+}
+
+.button.weekly-workflow-action:hover {
+  background: #2f7352;
+}
+
+.button.weekly-workflow-action .weekly-action-count {
+  background: #fff;
+  color: #2f7352;
+}
+
 .weekly-workflow-dialog {
   width: min(760px, calc(100vw - 32px));
   max-height: min(86vh, 820px);
