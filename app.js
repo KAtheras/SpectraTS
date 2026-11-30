@@ -1624,9 +1624,11 @@
       const executiveOptionUsers = [...executiveEligibleUsers];
       if (currentExecutiveId && !executiveOptionUsers.some((user) => String(user?.id || "") === currentExecutiveId)) {
         const currentExecutive = activeUsers.find((user) => String(user?.id || "") === currentExecutiveId);
-        if (currentExecutive) {
-          executiveOptionUsers.push({ ...currentExecutive, displayName: `${currentExecutive.displayName} (Current)` });
-        }
+        executiveOptionUsers.push(
+          currentExecutive
+            ? { ...currentExecutive, displayName: `${currentExecutive.displayName} (Current)` }
+            : { id: currentExecutiveId, displayName: `${currentExecutiveId} (Current)` }
+        );
       }
       const defaultExecutiveId = currentExecutiveId || (
         executiveEligibleUsers.some((user) => String(user?.id || "") === String(state.currentUser?.id || ""))
@@ -1748,7 +1750,7 @@
             </label>
             <label class="project-dialog-field">
               <span>Project Executive</span>
-              <select name="project_executive_id" required>${executiveOptions}</select>
+              <select name="project_executive_id">${executiveOptions}</select>
             </label>
           </div>
           <div class="project-dialog-core-row project-dialog-econ-row" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
@@ -2436,12 +2438,12 @@
         // Preserve an existing executive who is no longer in the current picker
         // when the user is making an unrelated edit, such as changing the lead.
         const projectExecutiveId = String(executiveSelect?.value || currentExecutiveId || "").trim();
-        if (!projectExecutiveId) {
+        if (!projectExecutiveId && !isProjectEditDialog) {
           setError("Select a Project Executive.");
           executiveSelect?.focus();
           return null;
         }
-        if (projectExecutiveId === resolvedLead.id) {
+        if (projectExecutiveId && projectExecutiveId === resolvedLead.id) {
           setError("Project Executive and Project Lead must be different people.");
           executiveSelect?.focus();
           return null;
