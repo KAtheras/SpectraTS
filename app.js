@@ -6717,7 +6717,7 @@
       <details class="weekly-review-details"><summary>View records</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
       <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Approve deletion" : (Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>
     </article>`).join("") : '<div class="weekly-review-empty"><strong>No weekly submissions need your review.</strong><span>New submissions will appear here automatically.</span></div>';
-    return `<div class="weekly-review-queue">${queueMarkup}</div>`;
+    return `${queue.length ? `<div class="weekly-review-bulk-action"><span>${queue.length} submission${queue.length === 1 ? "" : "s"} awaiting review</span><button type="button" class="button button-primary" data-weekly-action="approve_all">Approve all</button></div>` : ""}<div class="weekly-review-queue">${queueMarkup}</div>`;
   }
 
   function openWeeklyWorkflowModal(mode) {
@@ -6742,6 +6742,7 @@
       }
       const action = event.target.closest("[data-weekly-action]")?.dataset.weeklyAction;
       if (action === "submit") { await submitSelectedWeek(); render(); return; }
+      if (action === "approve_all") { await approveAllWeeklyPackages(); render(); return; }
       if (action === "previous" || action === "next") {
         state.weeklyWeekStart = shiftWeeklyMonday(state.weeklyWorkflow?.weekStart || weeklyMonday(today), action === "previous" ? -1 : 1);
         state.weeklyWorkflow = null;
@@ -6812,6 +6813,42 @@
       state.weeklyWorkflowLoading = false;
       renderWeeklyWorkflow();
       feedback(error.message || "Unable to review weekly package.", true);
+    }
+  }
+
+  async function approveAllWeeklyPackages() {
+    const queue = Array.isArray(state.weeklyWorkflow?.reviewQueue) ? state.weeklyWorkflow.reviewQueue : [];
+    if (!queue.length || state.weeklyWorkflowLoading) return;
+    const deletionCount = queue.filter((item) =>
+      (Array.isArray(item?.items) ? item.items : []).some((record) => record?.revisionType === "deletion")
+    ).length;
+    const dialog = await appDialog({
+      title: "Approve all submissions?",
+      message: `Approve all ${queue.length} pending submission${queue.length === 1 ? "" : "s"}?${deletionCount ? ` This includes ${deletionCount} approved-time deletion request${deletionCount === 1 ? "" : "s"}.` : ""}`,
+      confirmText: "Approve all",
+      cancelText: "Cancel",
+    });
+    if (!dialog.confirmed) return;
+    try {
+      state.weeklyWorkflowLoading = true;
+      for (const item of queue) {
+        await mutatePersistentState(
+          "review_weekly_package",
+          { packageId: item.id, decision: "approve", note: "" },
+          { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true }
+        );
+      }
+      state.weeklyWorkflow = null;
+      state.weeklyWorkflowLoading = false;
+      await loadWeeklyWorkflow(true);
+      if (!Array.isArray(state.weeklyWorkflow?.reviewQueue) || state.weeklyWorkflow.reviewQueue.length === 0) {
+        weeklyWorkflowOverlay?.remove();
+        weeklyWorkflowOverlay = null;
+      }
+      feedback(`Approved ${queue.length} submission${queue.length === 1 ? "" : "s"}.`, false);
+    } catch (error) {
+      state.weeklyWorkflowLoading = false;
+      feedback(error.message || "Unable to approve all submissions.", true);
     }
   }
 

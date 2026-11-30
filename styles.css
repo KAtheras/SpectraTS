@@ -7254,6 +7254,19 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   border-bottom: 1px solid var(--group-border);
 }
 
+.weekly-review-bulk-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--group-border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
 .weekly-review-head h3 {
   margin: 3px 0 0;
 }
@@ -7317,6 +7330,11 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   .weekly-workflow-main,
   .weekly-review-item {
     grid-template-columns: 1fr;
+  }
+
+  .weekly-review-bulk-action {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .weekly-workflow-submit,
