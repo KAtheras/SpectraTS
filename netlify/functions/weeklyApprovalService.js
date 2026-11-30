@@ -67,7 +67,7 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
   const [timeRows, expenseRows] = await Promise.all([
     sql`
       SELECT e.id::text AS id, 'time' AS "recordType", COALESCE(e.project_id, p.id)::text AS "projectId",
-             e.hours::FLOAT8 AS hours, 0::FLOAT8 AS amount
+             e.status, e.hours::FLOAT8 AS hours, 0::FLOAT8 AS amount
       FROM entries e
       LEFT JOIN clients c ON c.account_id = e.account_id AND LOWER(c.name) = LOWER(e.client_name)
       LEFT JOIN projects p ON p.account_id = e.account_id AND p.client_id = c.id AND LOWER(p.name) = LOWER(e.project_name)
@@ -76,7 +76,7 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
     `,
     sql`
       SELECT x.id::text AS id, 'expense' AS "recordType", p.id::text AS "projectId",
-             0::FLOAT8 AS hours, x.amount::FLOAT8 AS amount
+             x.status, 0::FLOAT8 AS hours, x.amount::FLOAT8 AS amount
       FROM expenses x
       LEFT JOIN clients c ON c.account_id = x.account_id AND LOWER(c.name) = LOWER(x.client_name)
       LEFT JOIN projects p ON p.account_id = x.account_id AND p.client_id = c.id AND LOWER(p.name) = LOWER(x.project_name)
@@ -84,7 +84,11 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
         AND x.expense_date::date BETWEEN ${weekStart}::date AND ${weekEnd}::date AND x.deleted_at IS NULL
     `,
   ]);
-  const records = [...timeRows, ...expenseRows];
+  // Records approved before weekly submissions were introduced have no package
+  // linkage. They are already final, so do not offer them for a new submission.
+  // Revision and deletion drafts are new pending records and remain eligible.
+  const records = [...timeRows, ...expenseRows]
+    .filter((record) => text(record.status).toLowerCase() !== "approved");
   const recordIds = records.map((record) => text(record.id)).filter(Boolean);
   if (!recordIds.length) return records;
   // A revision draft replaces its approved source for totals and submission.
@@ -605,6 +609,7 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       WHERE e.account_id = ${accountId}::uuid
         AND e.user_id = ${text(currentUser.id)}
         AND e.deleted_at IS NULL
+        AND COALESCE(e.status, 'pending') <> 'approved'
         AND NOT EXISTS (
           SELECT 1
           FROM weekly_approval_items wi
@@ -620,6 +625,7 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       WHERE x.account_id = ${accountId}::uuid
         AND x.user_id = ${text(currentUser.id)}
         AND x.deleted_at IS NULL
+        AND COALESCE(x.status, 'pending') <> 'approved'
         AND NOT EXISTS (
           SELECT 1
           FROM weekly_approval_items wi
