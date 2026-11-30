@@ -5417,7 +5417,7 @@ async function saveEntry(sql, payload, currentUser, accountId) {
   if (!targetUser) {
     return errorResponse(404, "Team member not found.");
   }
-  await assertWeeklyRecordEditable(sql, {
+  const weeklyEditState = await assertWeeklyRecordEditable(sql, {
     accountId,
     memberUserId: targetUser.id,
     recordType: "time",
@@ -5528,6 +5528,15 @@ async function saveEntry(sql, payload, currentUser, accountId) {
     if (rows[0] && !isRowOwnedByActor && isStaff(authorityUser) && !canActOnBehalf) {
       return errorResponse(403, "You can only update your own entries.");
     }
+  }
+
+  const revisionOfEntryId = weeklyEditState?.status === "approved" ? normalizeText(entry.id) : "";
+  if (revisionOfEntryId) {
+    // Preserve the approved record and turn the edited values into a new,
+    // independently reviewable revision.
+    entry.id = randomId();
+    entry.createdAt = new Date().toISOString();
+    entry.updatedAt = entry.createdAt;
   }
 
   const existingRows = await sql`
@@ -5687,12 +5696,13 @@ async function saveEntry(sql, payload, currentUser, accountId) {
   if (isBulkUpload) {
     afterSnapshot.bulkUpload = true;
   }
+  if (revisionOfEntryId) afterSnapshot.revisionOfEntryId = revisionOfEntryId;
 
   const auditQuery = buildAuditQuery(sql, {
     accountId,
     entityType: "time_entry",
     entityId: normalizeText(entry.id),
-    action: existing ? "update" : "create",
+    action: revisionOfEntryId ? "revision_requested" : existing ? "update" : "create",
     changedByUserId: currentUser?.id || null,
     changedByNameSnapshot: currentUser?.displayName || "",
     targetUserId: targetUser?.id || null,
@@ -5703,6 +5713,15 @@ async function saveEntry(sql, payload, currentUser, accountId) {
     changedFieldsJson: diffKeys(beforeSnapshot || {}, afterSnapshot || {}),
   });
   await sql.transaction([writeQuery, auditQuery]);
+
+  if (revisionOfEntryId) {
+    await submitWeeklyWeek(sql, {
+      accountId,
+      currentUser,
+      payload: { weekStart: entry.date, note: `Revision requested for approved time entry ${revisionOfEntryId}.` },
+    });
+    return { revisionRequested: true, revisionOfEntryId, revisionEntryId: normalizeText(entry.id) };
+  }
 
   if (!existing) {
     await dispatchNotificationEvent(sql, {

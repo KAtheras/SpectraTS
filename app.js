@@ -8678,9 +8678,9 @@
         wasEditingSavedRow ? { entry: nextEntry } : { entry: nextEntry, actingAsUserId },
         { skipHydrate: true, refreshState: false, returnState: false }
       )
-        .then(() => {
+        .then((result) => {
           trimInputsTimeDisplayRows(container, row);
-          feedback("Entry saved.", false);
+          feedback(result?.revisionRequested ? "Revision submitted for approval." : "Entry saved.", false);
           postHeight();
         })
         .catch((error) => {
