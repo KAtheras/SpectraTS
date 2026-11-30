@@ -485,6 +485,18 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
   ` : [];
   const submittedRecordKeys = new Set(submittedRecordRows.map((item) => `${text(item.recordType)}:${text(item.recordId)}`));
   const unsubmittedRecords = records.filter((record) => !submittedRecordKeys.has(`${text(record.recordType)}:${text(record.id)}`));
+  const unsubmittedTimeIds = unsubmittedRecords
+    .filter((record) => record.recordType === "time")
+    .map((record) => text(record.id))
+    .filter(Boolean);
+  const draftRevisionRows = unsubmittedTimeIds.length ? await sql`
+    SELECT entity_id AS "entryId"
+    FROM audit_log
+    WHERE account_id = ${accountId}::uuid
+      AND entity_type = 'time_entry'
+      AND action = 'revision_requested'
+      AND entity_id = ANY(${unsubmittedTimeIds})
+  ` : [];
   const teamOverview = await loadTeamOverview(sql, { accountId, currentUser, weekStart, weekEnd });
   return {
     weekStart, weekEnd,
@@ -494,6 +506,7 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       expenseAmount: records.reduce((sum, record) => sum + Number(record.amount || 0), 0),
       recordCount: records.length,
       unsubmittedRecordCount: unsubmittedRecords.length,
+      draftRevisionCount: draftRevisionRows.length,
       unsubmittedTimeHours: unsubmittedRecords.reduce((sum, record) => sum + Number(record.hours || 0), 0),
       unsubmittedExpenseAmount: unsubmittedRecords.reduce((sum, record) => sum + Number(record.amount || 0), 0),
     },

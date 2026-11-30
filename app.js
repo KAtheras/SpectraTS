@@ -6670,9 +6670,12 @@
     const status = submission?.status || "open";
     const totals = workflow?.ownTotals || {};
     const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
+    const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
+      ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
+      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
-    if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">Submit ${Number(totals.unsubmittedRecordCount || 0)} record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}</button>`);
+    if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">${escapeHtml(submitLabel)}</button>`);
     else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
     if (queueCount) actions.push(`<button type="button" class="button button-ghost" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
     refs.weeklyActionBar.innerHTML = actions.join("");
@@ -6685,6 +6688,9 @@
     const status = submission?.status || "open";
     const totals = workflow?.ownTotals || {};
     const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
+    const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
+      ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
+      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} new record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
     const packages = Array.isArray(submission?.packages) ? submission.packages : [];
     return `<div class="weekly-workflow-main">
       <div class="weekly-week-navigation">
@@ -6699,7 +6705,7 @@
       </div>
       <div class="weekly-workflow-submit">
         <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
-        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">Submit ${Number(totals.unsubmittedRecordCount || 0)} new record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}</button>` : ""}
+        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">${escapeHtml(submitLabel)}</button>` : ""}
       </div>
     </div>
     ${packages.length ? `<div class="weekly-package-statuses">${packages.map((item) => `<span class="weekly-package-pill is-${escapeHtml(item.status || "submitted")}"${item.requestNote ? ` title="${escapeHtml(item.requestNote)}"` : ""}>${escapeHtml(item.projectName || "Non-project")} · ${escapeHtml(weeklyStatusLabel(item.status))}</span>`).join("")}</div>` : ""}`;
@@ -8084,12 +8090,12 @@
     if (current.remove) current.remove.disabled = true;
     try {
       const result = await mutatePersistentState(deleteAction, { id });
-      if (result?.revisionRequested) {
+      if (result?.revisionDraft) {
         row.dataset.deleting = "false";
         if (current.save) current.save.disabled = true;
         if (current.edit) current.edit.disabled = false;
         if (current.remove) current.remove.disabled = false;
-        feedback("Deletion revision submitted for approval.", false);
+        feedback("Deletion revision saved. Submit it when it is ready for review.", false);
         return;
       }
     } catch (error) {
@@ -8688,7 +8694,7 @@
       )
         .then((result) => {
           trimInputsTimeDisplayRows(container, row);
-          feedback(result?.revisionRequested ? "Revision submitted for approval." : "Entry saved.", false);
+          feedback(result?.revisionDraft ? "Revision saved. Submit it when it is ready for review." : "Entry saved.", false);
           postHeight();
         })
         .catch((error) => {

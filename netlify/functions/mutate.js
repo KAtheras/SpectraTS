@@ -5715,12 +5715,7 @@ async function saveEntry(sql, payload, currentUser, accountId) {
   await sql.transaction([writeQuery, auditQuery]);
 
   if (revisionOfEntryId) {
-    await submitWeeklyWeek(sql, {
-      accountId,
-      currentUser,
-      payload: { weekStart: entry.date, note: `Revision requested for approved time entry ${revisionOfEntryId}.` },
-    });
-    return { revisionRequested: true, revisionOfEntryId, revisionEntryId: normalizeText(entry.id) };
+    return { revisionDraft: true, revisionOfEntryId, revisionEntryId: normalizeText(entry.id) };
   }
 
   if (!existing) {
@@ -6231,11 +6226,7 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
         beforeJson: null, afterJson: revisionSnapshot, changedFieldsJson: ["revisionOfEntryId", "revisionType"],
       }),
     ]);
-    await submitWeeklyWeek(sql, {
-      accountId, currentUser,
-      payload: { weekStart: entry.entry_date, note: `Deletion requested for approved time entry ${id}.` },
-    });
-    return { revisionRequested: true, revisionType: "deletion", revisionOfEntryId: id, revisionEntryId: revisionId };
+    return { revisionDraft: true, revisionType: "deletion", revisionOfEntryId: id, revisionEntryId: revisionId };
   }
   const beforeSnapshot = entrySnapshot({
     date: entry.entry_date || entry.date,
