@@ -7353,6 +7353,15 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   box-shadow: inset 4px 0 0 color-mix(in srgb, #b4433d 65%, transparent);
 }
 
+.weekly-review-item.is-revision .weekly-review-records > div {
+  color: color-mix(in srgb, var(--accent) 82%, var(--ink));
+}
+
+.weekly-review-item.is-deletion .weekly-review-details summary,
+.weekly-review-item.is-deletion .weekly-review-records > div {
+  color: #a13e38;
+}
+
 .weekly-review-item:last-child {
   border-bottom: 0;
 }
