@@ -2571,7 +2571,23 @@
             if (projectCancelButton) projectCancelButton.textContent = "Close";
             return;
           }
-          await persistEditedProject(payload, projectSaveButton);
+          const saved = await persistEditedProject(payload, projectSaveButton);
+          if (!saved) return;
+          cleanup();
+          resolve({
+            projectName: payload.projectName,
+            budgetAmount: payload.budgetAmount,
+            contractAmount: payload.contractAmount,
+            pricingModel: payload.pricingModel,
+            targetRealizationPct: payload.targetRealizationPct,
+            techAdminFeePctOverride: payload.techAdminFeePctOverride,
+            managerUserIds: payload.managerUserIds,
+            staffUserIds: payload.staffUserIds,
+            projectLeadId: payload.projectLeadId,
+            projectExecutiveId: payload.projectExecutiveId,
+            projectDepartmentId: payload.projectDepartmentId,
+            projectOfficeId: payload.projectOfficeId,
+          });
           return;
         }
         if (typeof options?.onSubmitAdd === "function") {
