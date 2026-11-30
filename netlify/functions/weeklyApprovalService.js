@@ -119,12 +119,12 @@ async function assertRecordEditable(sql, { accountId, memberUserId, recordType, 
     if (linkedRows[0] && linkedRows[0].status !== "changes_requested") {
       const packageStatus = text(linkedRows[0].status);
       if (packageStatus === "approved") return { status: "approved" };
-      throw Object.assign(new Error("This record has been submitted for approval and cannot be changed while it is under review."), { statusCode: 409 });
+      throw Object.assign(new Error("This entry has been submitted for approval and cannot be changed while it is under review."), { statusCode: 409 });
     }
     if (linkedRows[0]) {
       const originalProjectId = text(linkedRows[0].projectId);
       if (originalProjectId !== text(projectId)) {
-        throw Object.assign(new Error("A change-requested record cannot be moved to a different approval package."), { statusCode: 409 });
+        throw Object.assign(new Error("An entry returned for changes cannot be moved to a different approval package."), { statusCode: 409 });
       }
       return;
     }
@@ -140,7 +140,7 @@ async function assertStandaloneApprovalAllowed(sql, { accountId, recordType, rec
     LIMIT 1
   `;
   if (linkedRows[0]) {
-    throw Object.assign(new Error("Review this record through its weekly approval package."), { statusCode: 409 });
+    throw Object.assign(new Error("Review this entry through its weekly approval package."), { statusCode: 409 });
   }
 }
 
@@ -182,7 +182,7 @@ async function submitWeek(sql, { accountId, currentUser, payload }) {
     const status = linkedStatusByRecord.get(`${text(record.recordType)}:${text(record.id)}`);
     return !status || status === "changes_requested";
   });
-  if (!recordsToSubmit.length) throw Object.assign(new Error("There are no new or returned records to submit for this week."), { statusCode: 400 });
+  if (!recordsToSubmit.length) throw Object.assign(new Error("There are no new or returned entries to submit for this week."), { statusCode: 400 });
   const projectIds = [...new Set(recordsToSubmit.map((record) => text(record.projectId)).filter(Boolean))];
   const [projects, departmentLeadAssignments, officeLocations] = await Promise.all([
     sql`SELECT id, name, project_lead_id AS "projectLeadId", project_executive_id AS "projectExecutiveId" FROM projects WHERE account_id = ${accountId}::uuid AND id = ANY(${projectIds.length ? projectIds.map(Number) : [0]}::bigint[])`,

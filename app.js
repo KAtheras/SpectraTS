@@ -6672,12 +6672,12 @@
     const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
     const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
       ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
-      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
+      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} entr${Number(totals.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"}`;
     const unsubmittedWeeks = Array.isArray(workflow?.unsubmittedWeekStarts) ? workflow.unsubmittedWeekStarts : [];
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
     if (canSubmit) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission">${escapeHtml(submitLabel)}</button>`);
-    else if (unsubmittedWeeks.length) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission" data-weekly-open-week="${escapeHtml(unsubmittedWeeks[0])}">Submit time <span class="weekly-action-count">${unsubmittedWeeks.length}</span></button>`);
+    else if (unsubmittedWeeks.length) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission" data-weekly-open-week="${escapeHtml(unsubmittedWeeks[0])}">Submit entries <span class="weekly-action-count">${unsubmittedWeeks.length}</span></button>`);
     else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
     if (queueCount) actions.push(`<button type="button" class="button button-primary weekly-action-approve" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
     refs.weeklyActionBar.innerHTML = actions.join("");
@@ -6692,7 +6692,7 @@
     const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
     const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
       ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
-      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} new record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
+      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} new entr${Number(totals.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"}`;
     return `<div class="weekly-workflow-main">
       <div class="weekly-week-navigation">
         <button type="button" class="button button-ghost" data-weekly-action="previous" aria-label="Previous week">←</button>
@@ -6702,7 +6702,7 @@
       <div class="weekly-workflow-metrics">
         <div><strong>${Number(totals.timeHours || 0).toFixed(1)}h</strong><span>Time entered</span></div>
         <div><strong>${formatSummaryCurrency(Number(totals.expenseAmount || 0))}</strong><span>Expenses</span></div>
-        <div><strong>${Number(totals.recordCount || 0)}</strong><span>Records</span></div>
+        <div><strong>${Number(totals.recordCount || 0)}</strong><span>Entries</span></div>
       </div>
       <div class="weekly-workflow-submit">
         <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
@@ -6716,7 +6716,7 @@
     const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item">
       <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${(Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? `<span class="weekly-revision-badge">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Deletion of approved time" : "Revision of approved time"}</span>` : ""}</div>
       <div class="weekly-review-counts"><span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span><span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span></div>
-      <details class="weekly-review-details"><summary>View records</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
+      <details class="weekly-review-details"><summary>View entries</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
       <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Approve deletion" : (Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>
     </article>`).join("") : '<div class="weekly-review-empty"><strong>No weekly submissions need your review.</strong><span>New submissions will appear here automatically.</span></div>';
     return `${queue.length ? `<div class="weekly-review-bulk-action"><span>${queue.length} submission${queue.length === 1 ? "" : "s"} awaiting review</span><button type="button" class="button button-primary" data-weekly-action="approve_all">Approve all</button></div>` : ""}<div class="weekly-review-queue">${queueMarkup}</div>`;
@@ -6763,8 +6763,8 @@
     if (!workflow || state.weeklyWorkflowLoading) return;
     const dialog = await appDialog({
       title: "Submit this week?",
-      message: `${Number(workflow.ownTotals?.unsubmittedRecordCount || 0)} new time and expense record${Number(workflow.ownTotals?.unsubmittedRecordCount || 0) === 1 ? "" : "s"} will be submitted. Records submitted earlier are unchanged. Project records will be routed to the responsible Project Leads.`,
-      confirmText: "Submit records",
+      message: `${Number(workflow.ownTotals?.unsubmittedRecordCount || 0)} new entr${Number(workflow.ownTotals?.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"} will be submitted. Entries submitted earlier are unchanged. Project entries will be routed to the responsible Project Leads.`,
+      confirmText: "Submit entries",
       cancelText: "Cancel",
       textarea: true,
       defaultValue: "",
@@ -6777,7 +6777,7 @@
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
       await loadWeeklyWorkflow(true);
-      feedback("New records submitted for approval.", false);
+      feedback("New entries submitted for approval.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
       renderWeeklyWorkflow();
@@ -6796,7 +6796,7 @@
         return;
       }
     } else {
-      const dialog = await appDialog({ title: "Approve this package?", message: "All time and expense records in this package will be approved.", confirmText: "Approve", cancelText: "Cancel" });
+      const dialog = await appDialog({ title: "Approve this package?", message: "All entries in this package will be approved.", confirmText: "Approve", cancelText: "Cancel" });
       if (!dialog.confirmed) return;
     }
     try {
