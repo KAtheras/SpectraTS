@@ -7104,14 +7104,14 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-size: 0.72rem;
 }
 
-.button.weekly-action-submit {
-  border-color: #3a8a62;
-  background: #3a8a62;
-  color: #fff;
+.weekly-action-bar > .button.weekly-action-submit {
+  border-color: #3a8a62 !important;
+  background-color: #3a8a62 !important;
+  color: #fff !important;
 }
 
-.button.weekly-action-submit:hover {
-  background: #2f7352;
+.weekly-action-bar > .button.weekly-action-submit:hover {
+  background-color: #2f7352 !important;
 }
 
 .button.weekly-action-submit .weekly-action-count {
@@ -7119,14 +7119,14 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   color: #2f7352;
 }
 
-.button.weekly-action-approve {
-  border-color: #b4433d;
-  background: #b4433d;
-  color: #fff;
+.weekly-action-bar > .button.weekly-action-approve {
+  border-color: #b4433d !important;
+  background-color: #b4433d !important;
+  color: #fff !important;
 }
 
-.button.weekly-action-approve:hover {
-  background: #923833;
+.weekly-action-bar > .button.weekly-action-approve:hover {
+  background-color: #923833 !important;
 }
 
 .button.weekly-action-approve .weekly-action-count {
