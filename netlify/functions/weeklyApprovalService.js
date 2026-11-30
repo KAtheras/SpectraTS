@@ -102,7 +102,11 @@ async function assertRecordEditable(sql, { accountId, memberUserId, recordType, 
       ORDER BY wi.created_at DESC LIMIT 1
     `;
     if (linkedRows[0] && linkedRows[0].status !== "changes_requested") {
-      throw Object.assign(new Error("This record belongs to a submitted weekly package and cannot be changed."), { statusCode: 409 });
+      const packageStatus = text(linkedRows[0].status);
+      const message = packageStatus === "approved"
+        ? "This record is approved and cannot be changed. Enter a new record for additional time, or request a correction for this approved record."
+        : "This record has been submitted for approval and cannot be changed while it is under review.";
+      throw Object.assign(new Error(message), { statusCode: 409 });
     }
     if (linkedRows[0]) {
       const originalProjectId = text(linkedRows[0].projectId);
