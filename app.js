@@ -5691,18 +5691,23 @@
           .catch(() => {});
       }
     }
-    if (state.currentView === "inputs" && /entry|expense/.test(String(action || ""))) {
-      const recordType = state.inputSubtab === "expenses" ? "expenses" : "entries";
+    const isWeeklyEntryMutation = /entry|expense/.test(String(action || ""));
+    if (isWeeklyEntryMutation) {
       const recordDate = String(
         payload?.entry?.date || payload?.expense?.expenseDate || payload?.expense?.date || ""
       ).slice(0, 10);
       if (isValidDateString(recordDate)) {
         state.weeklyWeekStart = weeklyMonday(recordDate);
       }
+      state.weeklyWorkflow = null;
+    }
+    if (state.currentView === "inputs" && isWeeklyEntryMutation) {
+      const recordType = state.inputSubtab === "expenses" ? "expenses" : "entries";
       inputsRecordRequestKeys[recordType] = "";
       await loadInputsRecords(recordType, { force: true });
-      state.weeklyWorkflow = null;
       loadWeeklyWorkflow(true);
+    } else if (isWeeklyEntryMutation) {
+      void loadWeeklyWorkflow(true);
     }
     logSaveTrace(action, "completed", startedAt);
     return result;
@@ -7379,8 +7384,8 @@
           refs.dialogCancel.disabled = true;
           refs.dialogCancel.textContent = "Saving...";
           try {
-            await mutatePersistentState("save_entry", payload);
-            feedback("Note saved.", false);
+            const result = await mutatePersistentState("save_entry", payload);
+            feedback(result?.revisionDraft ? "Note revision saved. Submit it when it is ready for review." : "Note saved.", false);
           } catch (error) {
             feedback(error.message || "Unable to save note.", true);
             cleanup();
