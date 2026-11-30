@@ -114,6 +114,21 @@ exports.handler = async function handler(event) {
         LEFT JOIN corporate_function_categories cfc ON cfc.id = entries.charge_center_id AND cfc.account_id = entries.account_id
         WHERE entries.account_id = ${accountId}::uuid AND entries.deleted_at IS NULL
           AND entries.entry_date BETWEEN ${from}::date AND ${to}::date
+          -- The revision row is the active version of an approved entry. Its
+          -- preserved source is an approval baseline, not another time record.
+          AND NOT EXISTS (
+            SELECT 1
+            FROM audit_log revision_audit
+            JOIN entries revision_entry
+              ON revision_entry.account_id = revision_audit.account_id
+             AND revision_entry.id::text = revision_audit.entity_id
+             AND revision_entry.deleted_at IS NULL
+            WHERE revision_audit.account_id = entries.account_id
+              AND revision_audit.entity_type = 'time_entry'
+              AND revision_audit.action = 'revision_requested'
+              AND revision_audit.after_json->>'revisionOfEntryId' = entries.id::text
+              AND COALESCE(revision_audit.after_json->>'revisionType', '') <> 'deletion'
+          )
           AND (
             ${canViewAll}
             OR entries.user_id = ${userId}
