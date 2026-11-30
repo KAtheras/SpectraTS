@@ -1427,7 +1427,7 @@
         canEditProjectPlanningForProject(projectRow),
       onSubmitEdit: async (payload) => {
         const nextName = String(payload.projectName || "").trim();
-        await mutatePersistentState("update_project", {
+        const updatePayload = {
           clientName: normalizedClient,
           projectName: savedProjectName,
           nextName,
@@ -1436,10 +1436,15 @@
           targetRealizationPct: payload.targetRealizationPct,
           techAdminFeePctOverride: payload.techAdminFeePctOverride,
           project_lead_id: payload.projectLeadId,
-          project_executive_id: payload.projectExecutiveId,
           project_department_id: payload.projectDepartmentId,
           office_id: payload.projectOfficeId,
-        });
+        };
+        // Do not revalidate an unchanged legacy executive as part of a
+        // lead-only edit. The backend retains it when this field is omitted.
+        if (String(payload.projectExecutiveId || "").trim() !== String(projectExecutiveId || "").trim()) {
+          updatePayload.project_executive_id = payload.projectExecutiveId;
+        }
+        await mutatePersistentState("update_project", updatePayload);
         await persistProjectTeamAssignments({
           clientName: normalizedClient,
           projectName: nextName,
@@ -1616,13 +1621,20 @@
       );
       const managerEligibleUsers = activeUsers.filter((user) => isManager(user));
       const executiveEligibleUsers = activeUsers.filter((user) => user?.canApproveProjectPlans === true);
+      const executiveOptionUsers = [...executiveEligibleUsers];
+      if (currentExecutiveId && !executiveOptionUsers.some((user) => String(user?.id || "") === currentExecutiveId)) {
+        const currentExecutive = activeUsers.find((user) => String(user?.id || "") === currentExecutiveId);
+        if (currentExecutive) {
+          executiveOptionUsers.push({ ...currentExecutive, displayName: `${currentExecutive.displayName} (Current)` });
+        }
+      }
       const defaultExecutiveId = currentExecutiveId || (
         executiveEligibleUsers.some((user) => String(user?.id || "") === String(state.currentUser?.id || ""))
           ? String(state.currentUser?.id || "")
           : ""
       );
       const executiveOptions = ['<option value="">Select Project Executive</option>']
-        .concat(executiveEligibleUsers.map((user) => `<option value="${escapeHtml(String(user.id || ""))}">${escapeHtml(String(user.displayName || ""))}</option>`))
+        .concat(executiveOptionUsers.map((user) => `<option value="${escapeHtml(String(user.id || ""))}">${escapeHtml(String(user.displayName || ""))}</option>`))
         .join("");
       const currentLeadName =
         leadNameById.get(currentLeadId) ||
@@ -2421,7 +2433,9 @@
           leadValueInput.value = resolvedLead.id;
         }
         setLeadSelectionById(resolvedLead.id);
-        const projectExecutiveId = String(executiveSelect?.value || "").trim();
+        // Preserve an existing executive who is no longer in the current picker
+        // when the user is making an unrelated edit, such as changing the lead.
+        const projectExecutiveId = String(executiveSelect?.value || currentExecutiveId || "").trim();
         if (!projectExecutiveId) {
           setError("Select a Project Executive.");
           executiveSelect?.focus();
