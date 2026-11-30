@@ -1713,6 +1713,10 @@
       const showTeamSection = true;
       const form = document.createElement("form");
       form.className = "project-dialog-form";
+      // Project edits use buildProjectDialogPayload for validation so errors
+      // can be displayed in the modal. Native validation can otherwise block
+      // submit silently when legacy project metadata is no longer selectable.
+      form.noValidate = true;
       form.innerHTML = `
         <section class="project-dialog-section">
           ${
