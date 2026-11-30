@@ -6691,7 +6691,6 @@
     const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
       ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
       : `Submit ${Number(totals.unsubmittedRecordCount || 0)} new record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
-    const packages = Array.isArray(submission?.packages) ? submission.packages : [];
     return `<div class="weekly-workflow-main">
       <div class="weekly-week-navigation">
         <button type="button" class="button button-ghost" data-weekly-action="previous" aria-label="Previous week">←</button>
@@ -6707,8 +6706,7 @@
         <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
         ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">${escapeHtml(submitLabel)}</button>` : ""}
       </div>
-    </div>
-    ${packages.length ? `<div class="weekly-package-statuses">${packages.map((item) => `<span class="weekly-package-pill is-${escapeHtml(item.status || "submitted")}"${item.requestNote ? ` title="${escapeHtml(item.requestNote)}"` : ""}>${escapeHtml(item.projectName || "Non-project")} · ${escapeHtml(weeklyStatusLabel(item.status))}</span>`).join("")}</div>` : ""}`;
+    </div>`;
   }
 
   function weeklyReviewsMarkup(workflow) {

@@ -7213,8 +7213,7 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-size: 0.85rem;
 }
 
-.weekly-status-pill,
-.weekly-package-pill {
+.weekly-status-pill {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--group-border);
@@ -7227,14 +7226,12 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
 }
 
 .weekly-status-pill.is-approved,
-.weekly-status-pill.is-locked,
-.weekly-package-pill.is-approved {
+.weekly-status-pill.is-locked {
   border-color: #3a8a62;
   color: #3a8a62;
 }
 
-.weekly-status-pill.is-changes_requested,
-.weekly-package-pill.is-changes_requested {
+.weekly-status-pill.is-changes_requested {
   border-color: #c27632;
   background: color-mix(in srgb, #c27632 12%, var(--panel));
   color: color-mix(in srgb, #c27632 78%, var(--ink));
@@ -7249,14 +7246,6 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   color: var(--accent);
   font-size: 0.72rem;
   font-weight: 750;
-}
-
-.weekly-package-statuses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--group-border);
 }
 
 .weekly-review-head {
