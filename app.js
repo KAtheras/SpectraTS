@@ -389,10 +389,7 @@
     inputsView: document.getElementById("inputs-view"),
     inputsViewTitle: document.getElementById("inputs-view-title"),
     inputsSwitchAction: document.getElementById("inputs-switch-action"),
-    weeklyWorkflowCard: document.getElementById("weekly-workflow-card"),
-    weeklyReviewCard: document.getElementById("weekly-review-card"),
-    weeklyReviewQueue: document.getElementById("weekly-review-queue"),
-    weeklyReviewRefresh: document.getElementById("weekly-review-refresh"),
+    weeklyActionBar: document.getElementById("weekly-action-bar"),
     inputsPanelTime: document.getElementById("inputs-panel-time"),
     inputsPanelExpenses: document.getElementById("inputs-panel-expenses"),
     inputsTimeMonthHistory: document.getElementById("inputs-time-month-history"),
@@ -6647,85 +6644,105 @@
 
   function renderWeeklyWorkflow() {
     const workflow = state.weeklyWorkflow;
-    if (refs.weeklyWorkflowCard) {
-      if (state.weeklyWorkflowLoading && !workflow) {
-        refs.weeklyWorkflowCard.innerHTML = '<div class="weekly-workflow-loading">Loading weekly status…</div>';
-      } else if (state.weeklyWorkflowError) {
-        refs.weeklyWorkflowCard.innerHTML = `<div class="weekly-workflow-error">${escapeHtml(state.weeklyWorkflowError)} <button type="button" class="text-button" data-weekly-action="refresh">Try again</button></div>`;
-      } else if (workflow) {
-        const submission = workflow.ownSubmission;
-        const status = submission?.status || "open";
-        const totals = workflow.ownTotals || {};
-        const canSubmit = status === "open" || status === "changes_requested";
-        const packages = Array.isArray(submission?.packages) ? submission.packages : [];
-        const packageMarkup = packages.length
-          ? `<div class="weekly-package-statuses">${packages.map((item) => `<span class="weekly-package-pill is-${escapeHtml(item.status || "submitted")}"${item.requestNote ? ` title="${escapeHtml(item.requestNote)}"` : ""}>${escapeHtml(item.projectName || "Non-project")} · ${escapeHtml(weeklyStatusLabel(item.status))}</span>`).join("")}</div>`
-          : "";
-        refs.weeklyWorkflowCard.innerHTML = `
-          <div class="weekly-workflow-main">
-            <div class="weekly-week-navigation">
-              <button type="button" class="button button-ghost" data-weekly-action="previous" aria-label="Previous week">←</button>
-              <div><span class="weekly-eyebrow">Weekly submission</span><strong>${escapeHtml(weeklyRangeLabel(workflow.weekStart, workflow.weekEnd))}</strong></div>
-              <button type="button" class="button button-ghost" data-weekly-action="next" aria-label="Next week"${workflow.weekStart >= weeklyMonday(today) ? " disabled" : ""}>→</button>
-            </div>
-            <div class="weekly-workflow-metrics">
-              <div><strong>${Number(totals.timeHours || 0).toFixed(1)}h</strong><span>Time entered</span></div>
-              <div><strong>${formatSummaryCurrency(Number(totals.expenseAmount || 0))}</strong><span>Expenses</span></div>
-              <div><strong>${Number(totals.recordCount || 0)}</strong><span>Records</span></div>
-            </div>
-            <div class="weekly-workflow-submit">
-              <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
-              <button type="button" class="button button-primary" data-weekly-action="submit"${canSubmit && Number(totals.recordCount || 0) > 0 ? "" : " disabled"}>${status === "changes_requested" ? "Resubmit Week" : "Submit Week"}</button>
-            </div>
-          </div>
-          ${packageMarkup}
-        `;
+    if (!refs.weeklyActionBar) return;
+    if (state.weeklyWorkflowLoading && !workflow) {
+      refs.weeklyActionBar.innerHTML = '<span class="weekly-action-loading">Checking weekly workflow…</span>';
+      return;
+    }
+    if (state.weeklyWorkflowError) {
+      refs.weeklyActionBar.innerHTML = `<button type="button" class="button button-ghost" data-weekly-action="refresh">Retry weekly workflow</button>`;
+      return;
+    }
+    const submission = workflow?.ownSubmission;
+    const status = submission?.status || "open";
+    const totals = workflow?.ownTotals || {};
+    const canSubmit = (status === "open" || status === "changes_requested") && Number(totals.recordCount || 0) > 0;
+    const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
+    const actions = [];
+    if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">${status === "changes_requested" ? "Resubmit week" : "Submit week"}</button>`);
+    else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
+    if (queueCount) actions.push(`<button type="button" class="button button-ghost" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
+    refs.weeklyActionBar.innerHTML = actions.join("");
+  }
+
+  let weeklyWorkflowOverlay = null;
+
+  function weeklySubmissionMarkup(workflow) {
+    const submission = workflow?.ownSubmission;
+    const status = submission?.status || "open";
+    const totals = workflow?.ownTotals || {};
+    const canSubmit = (status === "open" || status === "changes_requested") && Number(totals.recordCount || 0) > 0;
+    const packages = Array.isArray(submission?.packages) ? submission.packages : [];
+    return `<div class="weekly-workflow-main">
+      <div class="weekly-week-navigation">
+        <button type="button" class="button button-ghost" data-weekly-action="previous" aria-label="Previous week">←</button>
+        <div><span class="weekly-eyebrow">My weekly submission</span><strong>${escapeHtml(weeklyRangeLabel(workflow.weekStart, workflow.weekEnd))}</strong></div>
+        <button type="button" class="button button-ghost" data-weekly-action="next" aria-label="Next week"${workflow.weekStart >= weeklyMonday(today) ? " disabled" : ""}>→</button>
+      </div>
+      <div class="weekly-workflow-metrics">
+        <div><strong>${Number(totals.timeHours || 0).toFixed(1)}h</strong><span>Time entered</span></div>
+        <div><strong>${formatSummaryCurrency(Number(totals.expenseAmount || 0))}</strong><span>Expenses</span></div>
+        <div><strong>${Number(totals.recordCount || 0)}</strong><span>Records</span></div>
+      </div>
+      <div class="weekly-workflow-submit">
+        <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
+        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">${status === "changes_requested" ? "Resubmit Week" : "Submit Week"}</button>` : ""}
+      </div>
+    </div>
+    ${packages.length ? `<div class="weekly-package-statuses">${packages.map((item) => `<span class="weekly-package-pill is-${escapeHtml(item.status || "submitted")}"${item.requestNote ? ` title="${escapeHtml(item.requestNote)}"` : ""}>${escapeHtml(item.projectName || "Non-project")} · ${escapeHtml(weeklyStatusLabel(item.status))}</span>`).join("")}</div>` : ""}`;
+  }
+
+  function weeklyReviewsMarkup(workflow) {
+    const queue = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue : [];
+    const overview = workflow?.teamOverview;
+    const overviewMarkup = overview ? `<div class="weekly-team-overview">
+      <div><strong>${Number(overview.counts?.complete || 0)}</strong><span>Complete</span></div>
+      <div><strong>${Number(overview.counts?.pending || 0)}</strong><span>Pending approval</span></div>
+      <div><strong>${Number(overview.counts?.missing || 0)}</strong><span>Not submitted</span></div>
+      <div><strong>${Number(overview.counts?.changesRequested || 0)}</strong><span>Changes requested</span></div>
+    </div>${Array.isArray(overview.exceptions) && overview.exceptions.length ? `<details class="weekly-team-exceptions"><summary>View ${overview.exceptions.length} exceptions</summary><div class="weekly-exception-list">${overview.exceptions.map((item) => `<div><strong>${escapeHtml(item.memberName || "Member")}</strong><span>${escapeHtml(weeklyStatusLabel(item.status))}</span><span>${Number(item.enteredHours || 0).toFixed(1)}h entered</span></div>`).join("")}</div></details>` : ""}` : "";
+    const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item">
+      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small></div>
+      <div class="weekly-review-counts"><span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span><span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span></div>
+      <details class="weekly-review-details"><summary>View records</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
+      <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">Approve</button></div>
+    </article>`).join("") : '<div class="weekly-review-empty"><strong>No weekly submissions need your review.</strong><span>New submissions will appear here automatically.</span></div>';
+    return `${overviewMarkup}<div class="weekly-review-queue">${queueMarkup}</div>`;
+  }
+
+  function openWeeklyWorkflowModal(mode) {
+    weeklyWorkflowOverlay?.remove();
+    const overlay = document.createElement("div");
+    overlay.className = "dialog-overlay weekly-workflow-overlay";
+    overlay.innerHTML = `<div class="dialog-card weekly-workflow-dialog" role="dialog" aria-modal="true" aria-labelledby="weekly-workflow-dialog-title"><div class="weekly-dialog-head"><div><span class="weekly-eyebrow">Weekly workflow</span><h3 id="weekly-workflow-dialog-title"></h3></div><button type="button" class="button button-ghost" data-weekly-close>Close</button></div><div class="weekly-dialog-content"></div></div>`;
+    document.body.appendChild(overlay);
+    weeklyWorkflowOverlay = overlay;
+    const render = () => {
+      const content = overlay.querySelector(".weekly-dialog-content");
+      overlay.querySelector("h3").textContent = mode === "reviews" ? "Submissions awaiting your review" : "My weekly submission";
+      if (state.weeklyWorkflowLoading && !state.weeklyWorkflow) content.innerHTML = '<div class="weekly-workflow-loading">Loading weekly workflow…</div>';
+      else if (state.weeklyWorkflowError) content.innerHTML = `<div class="weekly-workflow-error">${escapeHtml(state.weeklyWorkflowError)}</div>`;
+      else content.innerHTML = mode === "reviews" ? weeklyReviewsMarkup(state.weeklyWorkflow) : weeklySubmissionMarkup(state.weeklyWorkflow);
+    };
+    overlay.addEventListener("click", async (event) => {
+      if (event.target === overlay || event.target.closest("[data-weekly-close]")) {
+        overlay.remove();
+        if (weeklyWorkflowOverlay === overlay) weeklyWorkflowOverlay = null;
+        return;
       }
-    }
-    if (refs.weeklyReviewCard) {
-      refs.weeklyReviewCard.hidden = state.currentView !== "entries";
-    }
-    if (refs.weeklyReviewQueue) {
-      if (state.weeklyWorkflowLoading && !workflow) {
-        refs.weeklyReviewQueue.innerHTML = '<div class="weekly-workflow-loading">Loading approval queue…</div>';
-      } else if (state.weeklyWorkflowError) {
-        refs.weeklyReviewQueue.innerHTML = `<div class="weekly-workflow-error">${escapeHtml(state.weeklyWorkflowError)}</div>`;
-      } else {
-        const queue = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue : [];
-        const overview = workflow?.teamOverview;
-        const overviewMarkup = overview ? `<div class="weekly-team-overview">
-          <div><strong>${Number(overview.counts?.complete || 0)}</strong><span>Complete</span></div>
-          <div><strong>${Number(overview.counts?.pending || 0)}</strong><span>Pending approval</span></div>
-          <div><strong>${Number(overview.counts?.missing || 0)}</strong><span>Not submitted</span></div>
-          <div><strong>${Number(overview.counts?.changesRequested || 0)}</strong><span>Changes requested</span></div>
-        </div>${Array.isArray(overview.exceptions) && overview.exceptions.length ? `<details class="weekly-team-exceptions"><summary>View ${overview.exceptions.length} exceptions</summary><div class="weekly-exception-list">${overview.exceptions.map((item) => `<div><strong>${escapeHtml(item.memberName || "Member")}</strong><span>${escapeHtml(weeklyStatusLabel(item.status))}</span><span>${Number(item.enteredHours || 0).toFixed(1)}h entered</span></div>`).join("")}</div></details>` : ""}` : "";
-        const queueMarkup = queue.length ? queue.map((item) => `
-          <article class="weekly-review-item">
-            <div class="weekly-review-identity">
-              <span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span>
-              <strong>${escapeHtml(item.memberName || "Member")}</strong>
-              <small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>
-            </div>
-            <div class="weekly-review-counts">
-              <span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span>
-              <span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span>
-            </div>
-            <details class="weekly-review-details">
-              <summary>View records</summary>
-              <div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div>
-                <span>${escapeHtml(record.date || "")}</span>
-                <strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong>
-                <span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span>
-              </div>`).join("")}</div>
-            </details>
-            <div class="weekly-review-actions">
-              <button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button>
-              <button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">Approve</button>
-            </div>
-          </article>`).join("") : '<div class="weekly-review-empty"><strong>No weekly submissions need your review.</strong><span>New submissions will appear here automatically.</span></div>';
-        refs.weeklyReviewQueue.innerHTML = `${overviewMarkup}${queueMarkup}`;
+      const action = event.target.closest("[data-weekly-action]")?.dataset.weeklyAction;
+      if (action === "submit") { await submitSelectedWeek(); render(); return; }
+      if (action === "previous" || action === "next") {
+        state.weeklyWeekStart = shiftWeeklyMonday(state.weeklyWorkflow?.weekStart || weeklyMonday(today), action === "previous" ? -1 : 1);
+        state.weeklyWorkflow = null;
+        await loadWeeklyWorkflow(true);
+        render();
+        return;
       }
-    }
+      const reviewButton = event.target.closest("[data-weekly-package][data-weekly-decision]");
+      if (reviewButton) { await reviewWeeklyPackage(reviewButton.dataset.weeklyPackage, reviewButton.dataset.weeklyDecision); render(); }
+    });
+    render();
   }
 
   async function submitSelectedWeek() {
@@ -16178,38 +16195,19 @@
     }
   });
 
-  refs.weeklyWorkflowCard?.addEventListener("click", function (event) {
+  refs.weeklyActionBar?.addEventListener("click", function (event) {
+    const openButton = event.target.closest("[data-weekly-open]");
+    if (openButton) {
+      openWeeklyWorkflowModal(openButton.dataset.weeklyOpen);
+      return;
+    }
     const button = event.target.closest("[data-weekly-action]");
     if (!button || button.disabled) return;
     const action = button.dataset.weeklyAction;
-    if (action === "submit") {
-      submitSelectedWeek();
-      return;
-    }
     if (action === "refresh") {
       state.weeklyWorkflow = null;
       loadWeeklyWorkflow(true);
-      return;
     }
-    if (action === "previous" || action === "next") {
-      state.weeklyWeekStart = shiftWeeklyMonday(
-        state.weeklyWorkflow?.weekStart || state.weeklyWeekStart || today,
-        action === "previous" ? -1 : 1
-      );
-      state.weeklyWorkflow = null;
-      loadWeeklyWorkflow(true);
-    }
-  });
-
-  refs.weeklyReviewQueue?.addEventListener("click", function (event) {
-    const button = event.target.closest("[data-weekly-package][data-weekly-decision]");
-    if (!button || button.disabled) return;
-    reviewWeeklyPackage(button.dataset.weeklyPackage, button.dataset.weeklyDecision);
-  });
-
-  refs.weeklyReviewRefresh?.addEventListener("click", function () {
-    state.weeklyWorkflow = null;
-    loadWeeklyWorkflow(true);
   });
 
   async function initApp() {
