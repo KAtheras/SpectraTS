@@ -542,6 +542,41 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       AND action = 'revision_requested'
       AND entity_id = ANY(${unsubmittedTimeIds})
   ` : [];
+  const unsubmittedWeekRows = await sql`
+    SELECT DISTINCT TO_CHAR(record_date - (EXTRACT(ISODOW FROM record_date)::INT - 1), 'YYYY-MM-DD') AS "weekStart"
+    FROM (
+      SELECT e.entry_date AS record_date
+      FROM entries e
+      WHERE e.account_id = ${accountId}::uuid
+        AND e.user_id = ${text(currentUser.id)}
+        AND e.deleted_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1
+          FROM weekly_approval_items wi
+          JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+          WHERE wi.account_id = e.account_id
+            AND wi.record_type = 'time'
+            AND wi.record_id = e.id::text
+            AND wp.status <> 'changes_requested'
+        )
+      UNION
+      SELECT x.expense_date::date AS record_date
+      FROM expenses x
+      WHERE x.account_id = ${accountId}::uuid
+        AND x.user_id = ${text(currentUser.id)}
+        AND x.deleted_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1
+          FROM weekly_approval_items wi
+          JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+          WHERE wi.account_id = x.account_id
+            AND wi.record_type = 'expense'
+            AND wi.record_id = x.id::text
+            AND wp.status <> 'changes_requested'
+        )
+    ) records
+    ORDER BY "weekStart" DESC
+  `;
   const teamOverview = await loadTeamOverview(sql, { accountId, currentUser, weekStart, weekEnd });
   return {
     weekStart, weekEnd,
@@ -555,6 +590,7 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       unsubmittedTimeHours: unsubmittedRecords.reduce((sum, record) => sum + Number(record.hours || 0), 0),
       unsubmittedExpenseAmount: unsubmittedRecords.reduce((sum, record) => sum + Number(record.amount || 0), 0),
     },
+    unsubmittedWeekStarts: unsubmittedWeekRows.map((row) => text(row.weekStart)).filter(Boolean),
     reviewQueue: reviewQueue.map((item) => ({ ...item, items: reviewItemsByPackage.get(text(item.id)) || [] })),
     teamOverview,
   };

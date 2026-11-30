@@ -6673,9 +6673,11 @@
     const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
       ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
       : `Submit ${Number(totals.unsubmittedRecordCount || 0)} record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`;
+    const unsubmittedWeeks = Array.isArray(workflow?.unsubmittedWeekStarts) ? workflow.unsubmittedWeekStarts : [];
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
     if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">${escapeHtml(submitLabel)}</button>`);
+    else if (unsubmittedWeeks.length) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission" data-weekly-open-week="${escapeHtml(unsubmittedWeeks[0])}">Submit time <span class="weekly-action-count">${unsubmittedWeeks.length}</span></button>`);
     else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
     if (queueCount) actions.push(`<button type="button" class="button button-ghost" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
     refs.weeklyActionBar.innerHTML = actions.join("");
@@ -16267,9 +16269,15 @@
     }
   });
 
-  refs.weeklyActionBar?.addEventListener("click", function (event) {
+  refs.weeklyActionBar?.addEventListener("click", async function (event) {
     const openButton = event.target.closest("[data-weekly-open]");
     if (openButton) {
+      const requestedWeekStart = `${openButton.dataset.weeklyOpenWeek || ""}`.trim();
+      if (requestedWeekStart && requestedWeekStart !== state.weeklyWorkflow?.weekStart) {
+        state.weeklyWeekStart = requestedWeekStart;
+        state.weeklyWorkflow = null;
+        await loadWeeklyWorkflow(true);
+      }
       openWeeklyWorkflowModal(openButton.dataset.weeklyOpen);
       return;
     }
