@@ -5693,6 +5693,12 @@
     }
     if (state.currentView === "inputs" && /entry|expense/.test(String(action || ""))) {
       const recordType = state.inputSubtab === "expenses" ? "expenses" : "entries";
+      const recordDate = String(
+        payload?.entry?.date || payload?.expense?.expenseDate || payload?.expense?.date || ""
+      ).slice(0, 10);
+      if (isValidDateString(recordDate)) {
+        state.weeklyWeekStart = weeklyMonday(recordDate);
+      }
       inputsRecordRequestKeys[recordType] = "";
       await loadInputsRecords(recordType, { force: true });
       state.weeklyWorkflow = null;
@@ -6663,10 +6669,10 @@
     const submission = workflow?.ownSubmission;
     const status = submission?.status || "open";
     const totals = workflow?.ownTotals || {};
-    const canSubmit = (status === "open" || status === "changes_requested") && Number(totals.recordCount || 0) > 0;
+    const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
-    if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">${status === "changes_requested" ? "Resubmit week" : "Submit week"}</button>`);
+    if (canSubmit) actions.push(`<button type="button" class="button button-primary" data-weekly-open="submission">Submit ${Number(totals.unsubmittedRecordCount || 0)} record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}</button>`);
     else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
     if (queueCount) actions.push(`<button type="button" class="button button-ghost" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
     refs.weeklyActionBar.innerHTML = actions.join("");
@@ -6678,7 +6684,7 @@
     const submission = workflow?.ownSubmission;
     const status = submission?.status || "open";
     const totals = workflow?.ownTotals || {};
-    const canSubmit = (status === "open" || status === "changes_requested") && Number(totals.recordCount || 0) > 0;
+    const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
     const packages = Array.isArray(submission?.packages) ? submission.packages : [];
     return `<div class="weekly-workflow-main">
       <div class="weekly-week-navigation">
@@ -6693,7 +6699,7 @@
       </div>
       <div class="weekly-workflow-submit">
         <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
-        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">${status === "changes_requested" ? "Resubmit Week" : "Submit Week"}</button>` : ""}
+        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">Submit ${Number(totals.unsubmittedRecordCount || 0)} new record${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}</button>` : ""}
       </div>
     </div>
     ${packages.length ? `<div class="weekly-package-statuses">${packages.map((item) => `<span class="weekly-package-pill is-${escapeHtml(item.status || "submitted")}"${item.requestNote ? ` title="${escapeHtml(item.requestNote)}"` : ""}>${escapeHtml(item.projectName || "Non-project")} · ${escapeHtml(weeklyStatusLabel(item.status))}</span>`).join("")}</div>` : ""}`;
@@ -6757,8 +6763,8 @@
     if (!workflow || state.weeklyWorkflowLoading) return;
     const dialog = await appDialog({
       title: "Submit this week?",
-      message: `Your ${Number(workflow.ownTotals?.recordCount || 0)} time and expense records will be submitted. Project records will be routed to the responsible Project Leads; eligible senior non-project records are approved automatically.`,
-      confirmText: workflow.ownSubmission?.status === "changes_requested" ? "Resubmit Week" : "Submit Week",
+      message: `${Number(workflow.ownTotals?.unsubmittedRecordCount || 0)} new time and expense record${Number(workflow.ownTotals?.unsubmittedRecordCount || 0) === 1 ? "" : "s"} will be submitted. Records submitted earlier are unchanged. Project records will be routed to the responsible Project Leads.`,
+      confirmText: "Submit records",
       cancelText: "Cancel",
       textarea: true,
       defaultValue: "",
@@ -6770,7 +6776,7 @@
       await mutatePersistentState("submit_week", { weekStart: workflow.weekStart, note: dialog.value }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
       state.weeklyWorkflow = null;
       await loadWeeklyWorkflow(true);
-      feedback("Week submitted for approval.", false);
+      feedback("New records submitted for approval.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
       renderWeeklyWorkflow();

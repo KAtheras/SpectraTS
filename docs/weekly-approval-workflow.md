@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Weekly submission is the operational control for time and expense records. A member submits one week once; the system routes the relevant records to the people accountable for the work without making a department lead review every project entry.
+Weekly submission is an operational control for individual time and expense records. A member can keep entering work throughout a week; submission routes only the records that have not already been submitted.
 
 ## Routing
 
@@ -14,19 +14,19 @@ Weekly submission is the operational control for time and expense records. A mem
 - Project Executives can review project packages as an override.
 - Superusers can intervene globally, but they are not routine reviewers.
 
-Every submission is split into independent approval packages. An approved package remains locked if a different reviewer requests changes to another package.
+Every submission is split into independent approval packages. New records for an already-approved project/week create a new approval revision for that project only; earlier approved records remain unchanged and audited.
 
 ## Status model
 
-`Open` → `Submitted` → `Partially approved` / `Changes requested` → `Locked`
+`Open` → `Submitted` → `Partially approved` / `Changes requested` → `Approved`
 
-- Open: the member can edit the week's records.
-- Submitted: all packages are awaiting review.
+- Open: the week has no submitted records yet.
+- Submitted: at least one approval package is awaiting review.
 - Partially approved: at least one package is approved and at least one is pending.
-- Changes requested: only the affected package is editable and may be resubmitted.
-- Locked: every package is approved; the week's records cannot be edited through ordinary entry workflows.
+- Changes requested: only the affected submitted records are editable and may be resubmitted.
+- Approved: all submitted records are approved. New records can still be entered and submitted separately.
 
-Moving a change-requested record into a different project package is prohibited because that would bypass the reviewer who already approved the destination package.
+Previously submitted records remain controlled by their package. New records never reopen or modify a prior approval.
 
 ## Reviewer experience
 
@@ -34,12 +34,12 @@ The Entries view contains the review queue. Each package shows the member, week,
 
 ## Team oversight
 
-Department and Office Leads receive an exception-oriented Team Time Overview for their assigned scope. It summarizes complete, pending, missing, and change-requested weeks and identifies the members requiring attention. It is not a second approval layer.
+Department and Office Leads receive an exception-oriented Team Time Overview for their assigned scope. It summarizes approved and pending submitted records and identifies members requiring attention. It is not a second approval layer.
 
 ## Audit and notifications
 
 Submission and review decisions are written to the audit log. Submission notifies each assigned reviewer. Approval and change requests notify the submitting member and include a link back to the relevant app view.
 
-## Future extension
+## Corrections
 
-An exceptional reopen operation should require elevated authority, a reason, audit history, and notifications to the member and affected reviewers. Billing/export integration can consume locked packages without changing the routing model.
+An approved record remains immutable through ordinary entry workflows. A future correction/reopen operation should require elevated authority, a reason, audit history, and notifications to the member and affected reviewer. Billing/export integration can consume approved records without blocking later entries.

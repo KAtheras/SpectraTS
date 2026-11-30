@@ -90,6 +90,9 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
 async function assertRecordEditable(sql, { accountId, memberUserId, recordType, recordId, recordDate, projectId }) {
   await ensureWeeklyApprovalSchema(sql);
   const normalizedRecordId = text(recordId);
+  // Submission controls only records that were actually submitted. A new
+  // record entered later in the same week remains open for its own submission.
+  if (!normalizedRecordId) return;
   if (normalizedRecordId) {
     const linkedRows = await sql`
       SELECT wp.status, wp.package_type AS "packageType", wp.project_id AS "projectId"
@@ -109,28 +112,6 @@ async function assertRecordEditable(sql, { accountId, memberUserId, recordType, 
       return;
     }
   }
-  const bounds = weekBounds(recordDate);
-  const submissions = await sql`
-    SELECT id, status FROM weekly_submissions
-    WHERE account_id = ${accountId}::uuid AND member_user_id = ${memberUserId}
-      AND week_start = ${bounds.weekStart}::date LIMIT 1
-  `;
-  const submission = submissions[0];
-  if (!submission || submission.status === "open") return;
-  if (submission.status === "changes_requested") {
-    const normalizedProjectId = text(projectId);
-    const packages = await sql`
-      SELECT status FROM weekly_approval_packages
-      WHERE account_id = ${accountId}::uuid AND submission_id = ${submission.id}
-        AND (
-          (${normalizedProjectId || null}::text IS NOT NULL AND project_id::text = ${normalizedProjectId || null})
-          OR (${normalizedProjectId || null}::text IS NULL AND package_type = 'non_project')
-        )
-      LIMIT 1
-    `;
-    if (packages[0]?.status === "changes_requested") return;
-  }
-  throw Object.assign(new Error("This week has been submitted and must be reopened before records can be changed."), { statusCode: 409 });
 }
 
 async function assertStandaloneApprovalAllowed(sql, { accountId, recordType, recordId }) {
@@ -166,40 +147,45 @@ async function submitWeek(sql, { accountId, currentUser, payload }) {
     SELECT id, status FROM weekly_submissions
     WHERE account_id = ${accountId}::uuid AND member_user_id = ${memberUserId} AND week_start = ${weekStart}::date LIMIT 1
   `;
-  if (["approved", "locked"].includes(text(existingRows[0]?.status))) {
-    throw Object.assign(new Error("This week is approved and must be reopened before it can be resubmitted."), { statusCode: 409 });
-  }
   const records = await loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEnd });
   if (!records.length) throw Object.assign(new Error("Enter time or expenses before submitting this week."), { statusCode: 400 });
-  const projectIds = [...new Set(records.map((record) => text(record.projectId)).filter(Boolean))];
+  const submissionId = text(existingRows[0]?.id) || id();
+  const existingPackages = existingRows[0] ? await sql`
+    SELECT id, package_key AS "packageKey", status
+    FROM weekly_approval_packages WHERE account_id = ${accountId}::uuid AND submission_id = ${submissionId}
+  ` : [];
+  const linkedItems = existingRows[0] ? await sql`
+    SELECT wi.record_type AS "recordType", wi.record_id AS "recordId", wp.status
+    FROM weekly_approval_items wi
+    JOIN weekly_approval_packages wp ON wp.id = wi.package_id AND wp.account_id = wi.account_id
+    WHERE wi.account_id = ${accountId}::uuid AND wi.submission_id = ${submissionId}
+  ` : [];
+  const linkedStatusByRecord = new Map(linkedItems.map((item) => [`${text(item.recordType)}:${text(item.recordId)}`, text(item.status)]));
+  const recordsToSubmit = records.filter((record) => {
+    const status = linkedStatusByRecord.get(`${text(record.recordType)}:${text(record.id)}`);
+    return !status || status === "changes_requested";
+  });
+  if (!recordsToSubmit.length) throw Object.assign(new Error("There are no new or returned records to submit for this week."), { statusCode: 400 });
+  const projectIds = [...new Set(recordsToSubmit.map((record) => text(record.projectId)).filter(Boolean))];
   const [projects, departmentLeadAssignments, officeLocations] = await Promise.all([
     sql`SELECT id, name, project_lead_id AS "projectLeadId", project_executive_id AS "projectExecutiveId" FROM projects WHERE account_id = ${accountId}::uuid AND id = ANY(${projectIds.length ? projectIds.map(Number) : [0]}::bigint[])`,
     sql`SELECT office_id AS "officeId", department_id AS "departmentId", user_id AS "userId" FROM department_lead_assignments WHERE account_id = ${accountId}::uuid`,
     sql`SELECT id, office_lead_user_id AS "officeLeadUserId" FROM office_locations WHERE account_id = ${accountId}::uuid`,
   ]);
   const autoApproveNonProject = ["superuser", "admin", "executive"].includes(text(member.permissionGroup).toLowerCase());
-  const packages = buildApprovalPackages({ records, projects, member, departmentLeadAssignments, officeLocations, autoApproveNonProject });
+  const packages = buildApprovalPackages({ records: recordsToSubmit, projects, member, departmentLeadAssignments, officeLocations, autoApproveNonProject });
   if (packages.some((item) => !item.autoApproved && item.reviewerUserId === memberUserId)) {
     throw Object.assign(new Error("A member cannot approve their own weekly submission. Assign another lead."), { statusCode: 400 });
   }
-  const submissionId = text(existingRows[0]?.id) || id();
-  const existingPackages = existingRows[0] ? await sql`
-    SELECT id, package_key AS "packageKey", status
-    FROM weekly_approval_packages WHERE account_id = ${accountId}::uuid AND submission_id = ${submissionId}
-  ` : [];
   const existingPackageByKey = new Map(existingPackages.map((item) => [item.packageKey, item]));
-  const packagesToCreate = packages.filter((item) => {
-    const existingPackage = existingPackageByKey.get(item.packageKey);
-    return !existingPackage || existingPackage.status === "changes_requested";
-  });
   const retainedStatuses = existingPackages
     .filter((item) => item.status !== "changes_requested")
     .map((item) => item.status);
   const derivedSubmissionStatus = deriveSubmissionStatus([
     ...retainedStatuses,
-    ...packagesToCreate.map((item) => item.autoApproved ? "approved" : "submitted"),
+    ...packages.map((item) => item.autoApproved ? "approved" : "submitted"),
   ]);
-  const submissionStatus = derivedSubmissionStatus === "approved" ? "locked" : derivedSubmissionStatus;
+  const submissionStatus = derivedSubmissionStatus;
   const queries = [
     sql`
       INSERT INTO weekly_submissions (id, account_id, member_user_id, week_start, week_end, status, member_note, submitted_at, submitted_by_user_id, approved_at, locked_at)
@@ -214,12 +200,16 @@ async function submitWeek(sql, { accountId, currentUser, payload }) {
     queries.push(sql`DELETE FROM weekly_approval_items WHERE account_id = ${accountId}::uuid AND package_id = ${existingPackage.id}`);
     queries.push(sql`DELETE FROM weekly_approval_packages WHERE account_id = ${accountId}::uuid AND id = ${existingPackage.id}`);
   }
-  for (const approvalPackage of packagesToCreate) {
+  for (const approvalPackage of packages) {
     const packageId = id();
     const packageStatus = approvalPackage.autoApproved ? "approved" : "submitted";
+    const previousPackage = existingPackageByKey.get(approvalPackage.packageKey);
+    const packageKey = previousPackage && previousPackage.status !== "changes_requested"
+      ? `${approvalPackage.packageKey}:revision:${id()}`
+      : approvalPackage.packageKey;
     queries.push(sql`
       INSERT INTO weekly_approval_packages (id, account_id, submission_id, package_key, package_type, project_id, reviewer_user_id, status, reviewed_at)
-      VALUES (${packageId}, ${accountId}::uuid, ${submissionId}, ${approvalPackage.packageKey}, ${approvalPackage.packageType}, ${approvalPackage.projectId ? Number(approvalPackage.projectId) : null}, ${approvalPackage.reviewerUserId}, ${packageStatus}, ${approvalPackage.autoApproved ? new Date().toISOString() : null})
+      VALUES (${packageId}, ${accountId}::uuid, ${submissionId}, ${packageKey}, ${approvalPackage.packageType}, ${approvalPackage.projectId ? Number(approvalPackage.projectId) : null}, ${approvalPackage.reviewerUserId}, ${packageStatus}, ${approvalPackage.autoApproved ? new Date().toISOString() : null})
     `);
     for (const item of approvalPackage.items) {
       queries.push(sql`
@@ -242,7 +232,7 @@ async function submitWeek(sql, { accountId, currentUser, payload }) {
     afterJson: { status: submissionStatus, weekStart, weekEnd, packageCount: packages.length },
     changedFieldsJson: ["status", "submittedAt", "packages"],
   });
-  for (const approvalPackage of packagesToCreate.filter((item) => !item.autoApproved)) {
+  for (const approvalPackage of packages.filter((item) => !item.autoApproved)) {
     await createSystemInboxItems(sql, {
       accountId, recipientUserIds: [approvalPackage.reviewerUserId], type: "weekly_submission_received",
       actorUserId: currentUser.id, subjectType: "weekly_submission", subjectId: submissionId,
@@ -316,7 +306,7 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
   `;
   const statuses = await sql`SELECT status FROM weekly_approval_packages WHERE account_id = ${accountId}::uuid AND submission_id = ${approvalPackage.submission_id}`;
   const derivedStatus = deriveSubmissionStatus(statuses.map((row) => row.status));
-  const submissionStatus = derivedStatus === "approved" ? "locked" : derivedStatus;
+  const submissionStatus = derivedStatus;
   await sql`
     UPDATE weekly_submissions SET status = ${submissionStatus},
       approved_at = ${submissionStatus === "locked" ? new Date().toISOString() : null},
@@ -446,6 +436,13 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
     ORDER BY p.name NULLS LAST
   ` : [];
   const records = await loadWeekRecords(sql, { accountId, memberUserId: text(currentUser.id), weekStart, weekEnd });
+  const submittedRecordRows = ownRows[0] ? await sql`
+    SELECT record_type AS "recordType", record_id AS "recordId"
+    FROM weekly_approval_items
+    WHERE account_id = ${accountId}::uuid AND submission_id = ${ownRows[0].id}
+  ` : [];
+  const submittedRecordKeys = new Set(submittedRecordRows.map((item) => `${text(item.recordType)}:${text(item.recordId)}`));
+  const unsubmittedRecords = records.filter((record) => !submittedRecordKeys.has(`${text(record.recordType)}:${text(record.id)}`));
   const teamOverview = await loadTeamOverview(sql, { accountId, currentUser, weekStart, weekEnd });
   return {
     weekStart, weekEnd,
@@ -454,6 +451,9 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       timeHours: records.reduce((sum, record) => sum + Number(record.hours || 0), 0),
       expenseAmount: records.reduce((sum, record) => sum + Number(record.amount || 0), 0),
       recordCount: records.length,
+      unsubmittedRecordCount: unsubmittedRecords.length,
+      unsubmittedTimeHours: unsubmittedRecords.reduce((sum, record) => sum + Number(record.hours || 0), 0),
+      unsubmittedExpenseAmount: unsubmittedRecords.reduce((sum, record) => sum + Number(record.amount || 0), 0),
     },
     reviewQueue: reviewQueue.map((item) => ({ ...item, items: reviewItemsByPackage.get(text(item.id)) || [] })),
     teamOverview,
