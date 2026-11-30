@@ -6102,7 +6102,10 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
       user_name AS "user",
       client_name AS client,
       project_name AS project,
+      project_id,
+      charge_center_id,
       entry_date,
+      task,
       hours,
       notes,
       billable,
@@ -6116,7 +6119,7 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
   if (!entry) {
     return errorResponse(404, "Entry not found.");
   }
-  await assertWeeklyRecordEditable(sql, {
+  const weeklyEditState = await assertWeeklyRecordEditable(sql, {
     accountId,
     memberUserId: entry.user_id,
     recordType: "time",
@@ -6199,6 +6202,41 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
   const entryUser =
     (entry.user_id && (await findUserById(sql, entry.user_id, accountId))) ||
     (await findUserByDisplayName(sql, entry.user, accountId));
+  if (weeklyEditState?.status === "approved") {
+    const revisionId = randomId();
+    const now = new Date().toISOString();
+    const deletionNote = `[Deletion requested for approved entry ${id}]${entry.notes ? ` ${entry.notes}` : ""}`;
+    const revisionSnapshot = entrySnapshot({
+      date: entry.entry_date,
+      userId: entryUser?.id || entry.user_id || null,
+      clientId: project?.client_id || null,
+      projectId: project?.id || entry.project_id || null,
+      hours: 0,
+      notes: deletionNote,
+      nonbillable: entry.billable === false,
+      status: "pending",
+    });
+    revisionSnapshot.revisionOfEntryId = id;
+    revisionSnapshot.revisionType = "deletion";
+    await sql.transaction([
+      sql`
+        INSERT INTO entries (id, user_id, user_name, entry_date, client_name, project_name, project_id, charge_center_id, task, hours, notes, billable, status, account_id, created_at, updated_at)
+        VALUES (${revisionId}, ${entry.user_id}, ${entry.user}, ${entry.entry_date}, ${entry.client}, ${entry.project}, ${entry.project_id || null}, ${entry.charge_center_id || null}, ${entry.task || ""}, 0, ${deletionNote}, ${entry.billable === false ? false : true}, 'pending', ${accountId}::uuid, ${now}, ${now})
+      `,
+      buildAuditQuery(sql, {
+        accountId, entityType: "time_entry", entityId: revisionId, action: "revision_requested",
+        changedByUserId: currentUser.id, changedByNameSnapshot: currentUser.displayName,
+        targetUserId: entryUser?.id || entry.user_id || null,
+        contextClientId: project?.client_id || null, contextProjectId: project?.id || entry.project_id || null,
+        beforeJson: null, afterJson: revisionSnapshot, changedFieldsJson: ["revisionOfEntryId", "revisionType"],
+      }),
+    ]);
+    await submitWeeklyWeek(sql, {
+      accountId, currentUser,
+      payload: { weekStart: entry.entry_date, note: `Deletion requested for approved time entry ${id}.` },
+    });
+    return { revisionRequested: true, revisionType: "deletion", revisionOfEntryId: id, revisionEntryId: revisionId };
+  }
   const beforeSnapshot = entrySnapshot({
     date: entry.entry_date || entry.date,
     userId: entryUser?.id || null,

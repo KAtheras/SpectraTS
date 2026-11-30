@@ -6715,10 +6715,10 @@
       <div><strong>${Number(overview.counts?.changesRequested || 0)}</strong><span>Changes requested</span></div>
     </div>${Array.isArray(overview.exceptions) && overview.exceptions.length ? `<details class="weekly-team-exceptions"><summary>View ${overview.exceptions.length} exceptions</summary><div class="weekly-exception-list">${overview.exceptions.map((item) => `<div><strong>${escapeHtml(item.memberName || "Member")}</strong><span>${escapeHtml(weeklyStatusLabel(item.status))}</span><span>${Number(item.enteredHours || 0).toFixed(1)}h entered</span></div>`).join("")}</div></details>` : ""}` : "";
     const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item">
-      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionOfEntryId) ? '<span class="weekly-revision-badge">Revision of approved time</span>' : ""}</div>
+      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionOfEntryId) ? `<span class="weekly-revision-badge">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Deletion of approved time" : "Revision of approved time"}</span>` : ""}</div>
       <div class="weekly-review-counts"><span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span><span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span></div>
       <details class="weekly-review-details"><summary>View records</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
-      <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>
+      <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? "Approve deletion" : (Array.isArray(item.items) ? item.items : []).some((record) => record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>
     </article>`).join("") : '<div class="weekly-review-empty"><strong>No weekly submissions need your review.</strong><span>New submissions will appear here automatically.</span></div>';
     return `${overviewMarkup}<div class="weekly-review-queue">${queueMarkup}</div>`;
   }
@@ -8083,7 +8083,15 @@
     if (current.edit) current.edit.disabled = true;
     if (current.remove) current.remove.disabled = true;
     try {
-      await mutatePersistentState(deleteAction, { id });
+      const result = await mutatePersistentState(deleteAction, { id });
+      if (result?.revisionRequested) {
+        row.dataset.deleting = "false";
+        if (current.save) current.save.disabled = true;
+        if (current.edit) current.edit.disabled = false;
+        if (current.remove) current.remove.disabled = false;
+        feedback("Deletion revision submitted for approval.", false);
+        return;
+      }
     } catch (error) {
       row.dataset.deleting = "false";
       if (current.save) current.save.disabled = true;

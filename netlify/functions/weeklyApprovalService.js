@@ -301,6 +301,26 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
       approved_by_user_id = ${decision === "approve" ? actorId : null}, updated_at = NOW()
     WHERE account_id = ${accountId}::uuid AND id::text = ANY(${timeIds})
   `;
+  if (decision === "approve" && timeIds.length) {
+    const deletionRevisions = await sql`
+      SELECT after_json->>'revisionOfEntryId' AS "originalEntryId"
+      FROM audit_log
+      WHERE account_id = ${accountId}::uuid
+        AND entity_type = 'time_entry'
+        AND action = 'revision_requested'
+        AND entity_id = ANY(${timeIds})
+        AND after_json->>'revisionType' = 'deletion'
+    `;
+    for (const revision of deletionRevisions) {
+      const originalEntryId = text(revision.originalEntryId);
+      if (!originalEntryId) continue;
+      await sql`
+        UPDATE entries
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${originalEntryId} AND deleted_at IS NULL
+      `;
+    }
+  }
   if (expenseIds.length) await sql`
     UPDATE expenses SET status = ${decision === "approve" ? "approved" : "pending"},
       approved_at = ${decision === "approve" ? new Date().toISOString() : null}, updated_at = ${new Date().toISOString()}
@@ -426,6 +446,16 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
         ORDER BY al.changed_at DESC
         LIMIT 1
       ) ELSE NULL END AS "revisionOfEntryId"
+      , CASE WHEN wi.record_type = 'time' THEN (
+        SELECT al.after_json->>'revisionType'
+        FROM audit_log al
+        WHERE al.account_id = wi.account_id
+          AND al.entity_type = 'time_entry'
+          AND al.entity_id = wi.record_id
+          AND al.action = 'revision_requested'
+        ORDER BY al.changed_at DESC
+        LIMIT 1
+      ) ELSE NULL END AS "revisionType"
     FROM weekly_approval_items wi
     LEFT JOIN entries e ON wi.record_type = 'time' AND e.account_id = wi.account_id AND e.id::text = wi.record_id
     LEFT JOIN expenses x ON wi.record_type = 'expense' AND x.account_id = wi.account_id AND x.id::text = wi.record_id
