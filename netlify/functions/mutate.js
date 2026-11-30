@@ -6206,7 +6206,7 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
       userId: entryUser?.id || entry.user_id || null,
       clientId: project?.client_id || null,
       projectId: project?.id || entry.project_id || null,
-      hours: 0,
+      hours: entry.hours,
       notes: deletionNote,
       nonbillable: entry.billable === false,
       status: "pending",
@@ -6216,7 +6216,7 @@ async function deleteEntry(sql, payload, currentUser, accountId) {
     await sql.transaction([
       sql`
         INSERT INTO entries (id, user_id, user_name, entry_date, client_name, project_name, project_id, charge_center_id, task, hours, notes, billable, status, account_id, created_at, updated_at)
-        VALUES (${revisionId}, ${entry.user_id}, ${entry.user}, ${entry.entry_date}, ${entry.client}, ${entry.project}, ${entry.project_id || null}, ${entry.charge_center_id || null}, ${entry.task || ""}, 0, ${deletionNote}, ${entry.billable === false ? false : true}, 'pending', ${accountId}::uuid, ${now}, ${now})
+        VALUES (${revisionId}, ${entry.user_id}, ${entry.user}, ${entry.entry_date}, ${entry.client}, ${entry.project}, ${entry.project_id || null}, ${entry.charge_center_id || null}, ${entry.task || ""}, ${entry.hours}, ${deletionNote}, ${entry.billable === false ? false : true}, 'pending', ${accountId}::uuid, ${now}, ${now})
       `,
       buildAuditQuery(sql, {
         accountId, entityType: "time_entry", entityId: revisionId, action: "revision_requested",

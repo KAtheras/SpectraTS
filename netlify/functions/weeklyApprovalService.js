@@ -303,7 +303,7 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
   `;
   if (decision === "approve" && timeIds.length) {
     const deletionRevisions = await sql`
-      SELECT after_json->>'revisionOfEntryId' AS "originalEntryId"
+      SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
       FROM audit_log
       WHERE account_id = ${accountId}::uuid
         AND entity_type = 'time_entry'
@@ -318,6 +318,11 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
         UPDATE entries
         SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
         WHERE account_id = ${accountId}::uuid AND id::text = ${originalEntryId} AND deleted_at IS NULL
+      `;
+      await sql`
+        UPDATE entries
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${text(revision.revisionEntryId)} AND deleted_at IS NULL
       `;
     }
   }
