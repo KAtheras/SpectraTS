@@ -456,6 +456,14 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
         ORDER BY al.changed_at DESC
         LIMIT 1
       ) ELSE NULL END AS "revisionType"
+      , CASE WHEN wi.record_type = 'time' THEN EXISTS (
+        SELECT 1
+        FROM audit_log al
+        WHERE al.account_id = wi.account_id
+          AND al.entity_type = 'time_entry'
+          AND al.entity_id = wi.record_id
+          AND al.action = 'revision_requested'
+      ) ELSE FALSE END AS "isRevision"
     FROM weekly_approval_items wi
     LEFT JOIN entries e ON wi.record_type = 'time' AND e.account_id = wi.account_id AND e.id::text = wi.record_id
     LEFT JOIN expenses x ON wi.record_type = 'expense' AND x.account_id = wi.account_id AND x.id::text = wi.record_id
