@@ -7104,19 +7104,34 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-size: 0.72rem;
 }
 
-.button.weekly-workflow-action {
+.button.weekly-action-submit {
   border-color: #3a8a62;
   background: #3a8a62;
   color: #fff;
 }
 
-.button.weekly-workflow-action:hover {
+.button.weekly-action-submit:hover {
   background: #2f7352;
 }
 
-.button.weekly-workflow-action .weekly-action-count {
+.button.weekly-action-submit .weekly-action-count {
   background: #fff;
   color: #2f7352;
+}
+
+.button.weekly-action-approve {
+  border-color: #b4433d;
+  background: #b4433d;
+  color: #fff;
+}
+
+.button.weekly-action-approve:hover {
+  background: #923833;
+}
+
+.button.weekly-action-approve .weekly-action-count {
+  background: #fff;
+  color: #923833;
 }
 
 .weekly-workflow-dialog {
