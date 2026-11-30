@@ -6773,9 +6773,7 @@
       await mutatePersistentState("submit_week", { weekStart: workflow.weekStart, note: dialog.value }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
-      weeklyWorkflowOverlay?.remove();
-      weeklyWorkflowOverlay = null;
-      void loadWeeklyWorkflow(true);
+      await loadWeeklyWorkflow(true);
       feedback("New records submitted for approval.", false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
