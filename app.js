@@ -6718,14 +6718,19 @@
 
   function weeklyReviewsMarkup(workflow) {
     const queue = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue : [];
+    const revisionKind = (item) => {
+      const revisionItem = (Array.isArray(item?.items) ? item.items : []).find((record) => record?.isRevision || record?.revisionOfEntryId);
+      if (!revisionItem) return "";
+      return revisionItem.revisionType === "deletion" ? "deletion" : "revision";
+    };
     const revisionLabel = (item) => {
       const revisionItem = (Array.isArray(item?.items) ? item.items : []).find((record) => record?.isRevision || record?.revisionOfEntryId);
       if (!revisionItem) return "";
       if (revisionItem.revisionType === "deletion") return revisionItem.recordType === "expense" ? "Deletion of approved expense" : "Deletion of approved time";
       return revisionItem.recordType === "expense" ? "Revision of approved expense" : "Revision of approved time";
     };
-    const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item">
-      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${revisionLabel(item) ? `<span class="weekly-revision-badge">${escapeHtml(revisionLabel(item))}</span>` : ""}</div>
+    const queueMarkup = queue.length ? queue.map((item) => `<article class="weekly-review-item${revisionKind(item) ? ` is-${revisionKind(item)}` : ""}">
+      <div class="weekly-review-identity"><span>${escapeHtml(weeklyRangeLabel(item.weekStart, item.weekEnd))}</span><strong>${escapeHtml(item.memberName || "Member")}</strong><small>${escapeHtml(item.projectName || "Non-project time and expenses")}</small>${revisionLabel(item) ? `<span class="weekly-revision-badge${revisionKind(item) === "deletion" ? " is-deletion" : ""}">${escapeHtml(revisionLabel(item))}</span>` : ""}</div>
       <div class="weekly-review-counts"><span>${Number(item.timeCount || 0)} time · ${Number(item.timeHours || 0).toFixed(1)}h</span><span>${Number(item.expenseCount || 0)} expenses · ${formatSummaryCurrency(Number(item.expenseAmount || 0))}</span></div>
       <details class="weekly-review-details"><summary>View entries</summary><div class="weekly-review-records">${(Array.isArray(item.items) ? item.items : []).map((record) => `<div><span>${escapeHtml(record.date || "")}</span><strong>${escapeHtml(record.recordType === "expense" ? formatSummaryCurrency(Number(record.amount || 0)) : `${Number(record.hours || 0).toFixed(1)}h`)}</strong><span>${escapeHtml(record.task || record.notes || record.projectName || "No description")}</span></div>`).join("")}</div></details>
       <div class="weekly-review-actions"><button type="button" class="button button-ghost" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="request_changes">Request Changes</button><button type="button" class="button button-primary" data-weekly-package="${escapeHtml(item.id)}" data-weekly-decision="approve">${(Array.isArray(item.items) ? item.items : []).some((record) => record.revisionType === "deletion") ? `Approve ${((Array.isArray(item.items) ? item.items : []).find((record) => record.revisionType === "deletion")?.recordType === "expense") ? "expense deletion" : "time deletion"}` : (Array.isArray(item.items) ? item.items : []).some((record) => record.isRevision || record.revisionOfEntryId) ? "Approve revision" : "Approve"}</button></div>

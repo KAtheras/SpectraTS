@@ -7278,6 +7278,11 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   font-weight: 750;
 }
 
+.weekly-revision-badge.is-deletion {
+  border-color: color-mix(in srgb, #b4433d 65%, var(--group-border));
+  color: #a13e38;
+}
+
 .weekly-review-head {
   justify-content: space-between;
   padding: 18px 20px;
@@ -7336,6 +7341,16 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   align-items: center;
   padding: 15px 20px;
   border-bottom: 1px solid var(--group-border);
+}
+
+.weekly-review-item.is-revision {
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+  box-shadow: inset 4px 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.weekly-review-item.is-deletion {
+  background: color-mix(in srgb, #b4433d 6%, var(--panel));
+  box-shadow: inset 4px 0 0 color-mix(in srgb, #b4433d 65%, transparent);
 }
 
 .weekly-review-item:last-child {
