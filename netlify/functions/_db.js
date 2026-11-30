@@ -6081,6 +6081,25 @@ async function loadState(sql, currentUser, options = {}) {
     });
   }
 
+  if (includeRecords && entries.length) {
+    const entryIds = entries.map((entry) => normalizeText(entry?.id)).filter(Boolean);
+    const revisionRows = await sql`
+      SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
+      FROM audit_log
+      WHERE account_id = ${accountUuid}::uuid
+        AND entity_type = 'time_entry'
+        AND action = 'revision_requested'
+        AND entity_id = ANY(${entryIds})
+        AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
+    `;
+    const replacedEntryIds = new Set(
+      revisionRows.map((row) => normalizeText(row.originalEntryId)).filter(Boolean)
+    );
+    // A pending revision is the current working version of an approved entry.
+    // Do not surface its preserved approval baseline as extra entered time.
+    entries = entries.filter((entry) => !replacedEntryIds.has(normalizeText(entry?.id)));
+  }
+
   const ledProjectReferenceUserIds = new Set();
   const ledProjectRateUserIds = new Set();
   const actorPlanningRoleProjectIds = Array.from(new Set([

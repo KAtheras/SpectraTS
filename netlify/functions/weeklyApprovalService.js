@@ -84,7 +84,22 @@ async function loadWeekRecords(sql, { accountId, memberUserId, weekStart, weekEn
         AND x.expense_date::date BETWEEN ${weekStart}::date AND ${weekEnd}::date AND x.deleted_at IS NULL
     `,
   ]);
-  return [...timeRows, ...expenseRows];
+  const records = [...timeRows, ...expenseRows];
+  const timeIds = records.filter((record) => record.recordType === "time").map((record) => text(record.id)).filter(Boolean);
+  if (!timeIds.length) return records;
+  // A revision draft replaces its approved source for totals and submission.
+  // The source remains in storage as the approval baseline, not additional time.
+  const revisionRows = await sql`
+    SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
+    FROM audit_log
+    WHERE account_id = ${accountId}::uuid
+      AND entity_type = 'time_entry'
+      AND action = 'revision_requested'
+      AND entity_id = ANY(${timeIds})
+      AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
+  `;
+  const replacedEntryIds = new Set(revisionRows.map((row) => text(row.originalEntryId)).filter(Boolean));
+  return records.filter((record) => record.recordType !== "time" || !replacedEntryIds.has(text(record.id)));
 }
 
 async function assertRecordEditable(sql, { accountId, memberUserId, recordType, recordId, recordDate, projectId }) {
@@ -302,6 +317,24 @@ async function reviewPackage(sql, { accountId, currentUser, payload }) {
     WHERE account_id = ${accountId}::uuid AND id::text = ANY(${timeIds})
   `;
   if (decision === "approve" && timeIds.length) {
+    const approvedRevisions = await sql`
+      SELECT entity_id AS "revisionEntryId", after_json->>'revisionOfEntryId' AS "originalEntryId"
+      FROM audit_log
+      WHERE account_id = ${accountId}::uuid
+        AND entity_type = 'time_entry'
+        AND action = 'revision_requested'
+        AND entity_id = ANY(${timeIds})
+        AND COALESCE(after_json->>'revisionType', '') <> 'deletion'
+    `;
+    for (const revision of approvedRevisions) {
+      const originalEntryId = text(revision.originalEntryId);
+      if (!originalEntryId) continue;
+      await sql`
+        UPDATE entries
+        SET deleted_at = NOW(), deleted_by_user_id = ${actorId}, updated_at = NOW()
+        WHERE account_id = ${accountId}::uuid AND id::text = ${originalEntryId} AND deleted_at IS NULL
+      `;
+    }
     const deletionRevisions = await sql`
       SELECT id::text AS "revisionEntryId",
         split_part(split_part(notes, '[Deletion requested for approved entry ', 2), ']', 1) AS "originalEntryId"

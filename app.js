@@ -8688,6 +8688,17 @@
         { skipHydrate: true, refreshState: false, returnState: false }
       )
         .then((result) => {
+          if (result?.revisionDraft && result?.revisionEntryId) {
+            const revisionEntryId = String(result.revisionEntryId).trim();
+            if (revisionEntryId) {
+              row.dataset.entryId = revisionEntryId;
+              state.entries = (Array.isArray(state.entries) ? state.entries : []).map((item) =>
+                String(item?.id || "").trim() === nextEntryId
+                  ? { ...item, ...nextEntry, id: revisionEntryId }
+                  : item
+              );
+            }
+          }
           trimInputsTimeDisplayRows(container, row);
           feedback(result?.revisionDraft ? "Revision saved. Submit it when it is ready for review." : "Entry saved.", false);
           postHeight();
