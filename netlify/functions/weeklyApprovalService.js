@@ -415,7 +415,17 @@ async function listWorkflow(sql, { accountId, currentUser, payload }) {
       COALESCE(e.client_name, x.client_name) AS "clientName",
       COALESCE(e.project_name, x.project_name) AS "projectName",
       e.task, COALESCE(e.notes, x.notes, '') AS notes,
-      COALESCE(e.hours, 0)::FLOAT8 AS hours, COALESCE(x.amount, 0)::FLOAT8 AS amount
+      COALESCE(e.hours, 0)::FLOAT8 AS hours, COALESCE(x.amount, 0)::FLOAT8 AS amount,
+      CASE WHEN wi.record_type = 'time' THEN (
+        SELECT al.after_json->>'revisionOfEntryId'
+        FROM audit_log al
+        WHERE al.account_id = wi.account_id
+          AND al.entity_type = 'time_entry'
+          AND al.entity_id = wi.record_id
+          AND al.action = 'revision_requested'
+        ORDER BY al.changed_at DESC
+        LIMIT 1
+      ) ELSE NULL END AS "revisionOfEntryId"
     FROM weekly_approval_items wi
     LEFT JOIN entries e ON wi.record_type = 'time' AND e.account_id = wi.account_id AND e.id::text = wi.record_id
     LEFT JOIN expenses x ON wi.record_type = 'expense' AND x.account_id = wi.account_id AND x.id::text = wi.record_id
