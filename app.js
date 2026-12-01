@@ -6669,9 +6669,7 @@
     const status = submission?.status || "open";
     const totals = workflow?.ownTotals || {};
     const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
-    const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
-      ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
-      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} entr${Number(totals.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"}`;
+    const submitLabel = "Submit entries";
     const unsubmittedWeeks = Array.isArray(workflow?.unsubmittedWeekStarts) ? workflow.unsubmittedWeekStarts : [];
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
