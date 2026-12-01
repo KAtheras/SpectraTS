@@ -7152,8 +7152,8 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
 }
 
 .weekly-workflow-dialog {
-  width: min(760px, calc(100vw - 32px));
-  max-height: min(86vh, 820px);
+  width: min(1060px, calc(100vw - 32px));
+  max-height: min(86vh, 900px);
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -7180,6 +7180,55 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
 .weekly-dialog-content {
   display: grid;
   gap: 14px;
+}
+
+.weekly-submission-list {
+  display: grid;
+  border: 1px solid var(--group-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.weekly-submission-bulk-action,
+.weekly-submission-row {
+  display: grid;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+}
+
+.weekly-submission-bulk-action {
+  grid-template-columns: 1fr auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--group-border);
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.weekly-submission-rows {
+  display: grid;
+}
+
+.weekly-submission-row {
+  grid-template-columns: minmax(190px, 1fr) minmax(300px, 1.15fr) auto;
+  border-bottom: 1px solid var(--group-border);
+}
+
+.weekly-submission-row:last-child {
+  border-bottom: 0;
+}
+
+.weekly-submission-week {
+  display: grid;
+  gap: 4px;
+}
+
+.weekly-submission-empty {
+  display: grid;
+  gap: 4px;
+  padding: 20px;
+  color: var(--muted);
 }
 
 @media (max-width: 768px) {
@@ -7420,6 +7469,33 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
 
   .weekly-team-overview {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .weekly-submission-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .weekly-workflow-dialog {
+    width: calc(100vw - 20px);
+    max-height: calc(100vh - 20px);
+  }
+
+  .weekly-dialog-head,
+  .weekly-submission-bulk-action {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .weekly-submission-bulk-action {
+    display: flex;
+  }
+
+  .weekly-submission-row .button,
+  .weekly-submission-bulk-action .button {
+    width: 100%;
   }
 }
 

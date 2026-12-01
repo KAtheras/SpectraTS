@@ -6606,12 +6606,6 @@
     return date.toISOString().slice(0, 10);
   }
 
-  function shiftWeeklyMonday(weekStart, deltaWeeks) {
-    const date = new Date(`${weeklyMonday(weekStart)}T12:00:00Z`);
-    date.setUTCDate(date.getUTCDate() + Number(deltaWeeks || 0) * 7);
-    return date.toISOString().slice(0, 10);
-  }
-
   function weeklyRangeLabel(weekStart, weekEnd) {
     const start = new Date(`${weekStart}T12:00:00Z`);
     const end = new Date(`${weekEnd}T12:00:00Z`);
@@ -6682,7 +6676,7 @@
     const queueCount = Array.isArray(workflow?.reviewQueue) ? workflow.reviewQueue.length : 0;
     const actions = [];
     if (canSubmit) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission">${escapeHtml(submitLabel)}</button>`);
-    else if (unsubmittedWeeks.length) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission" data-weekly-open-week="${escapeHtml(unsubmittedWeeks[0])}">Submit entries <span class="weekly-action-count">${unsubmittedWeeks.length}</span></button>`);
+    else if (unsubmittedWeeks.length) actions.push(`<button type="button" class="button button-primary weekly-action-submit" data-weekly-open="submission">Submit entries <span class="weekly-action-count">${unsubmittedWeeks.length}</span></button>`);
     else if (submission) actions.push(`<span class="weekly-status-summary"><span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span><span>This week</span></span>`);
     if (queueCount) actions.push(`<button type="button" class="button button-primary weekly-action-approve" data-weekly-open="reviews">Review submissions <span class="weekly-action-count">${queueCount}</span></button>`);
     refs.weeklyActionBar.innerHTML = actions.join("");
@@ -6691,29 +6685,14 @@
   let weeklyWorkflowOverlay = null;
 
   function weeklySubmissionMarkup(workflow) {
-    const submission = workflow?.ownSubmission;
-    const status = submission?.status || "open";
-    const totals = workflow?.ownTotals || {};
-    const canSubmit = Number(totals.unsubmittedRecordCount || 0) > 0;
-    const submitLabel = Number(totals.draftRevisionCount || 0) === Number(totals.unsubmittedRecordCount || 0)
-      ? `Submit revision${Number(totals.unsubmittedRecordCount || 0) === 1 ? "" : "s"}`
-      : `Submit ${Number(totals.unsubmittedRecordCount || 0)} new entr${Number(totals.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"}`;
-    return `<div class="weekly-workflow-main">
-      <div class="weekly-week-navigation">
-        <button type="button" class="button button-ghost" data-weekly-action="previous" aria-label="Previous week">←</button>
-        <div><span class="weekly-eyebrow">My weekly submission</span><strong>${escapeHtml(weeklyRangeLabel(workflow.weekStart, workflow.weekEnd))}</strong></div>
-        <button type="button" class="button button-ghost" data-weekly-action="next" aria-label="Next week"${workflow.weekStart >= weeklyMonday(today) ? " disabled" : ""}>→</button>
-      </div>
-      <div class="weekly-workflow-metrics">
-        <div><strong>${Number(totals.timeHours || 0).toFixed(1)}h</strong><span>Time entered</span></div>
-        <div><strong>${formatSummaryCurrency(Number(totals.expenseAmount || 0))}</strong><span>Expenses</span></div>
-        <div><strong>${Number(totals.recordCount || 0)}</strong><span>Entries</span></div>
-      </div>
-      <div class="weekly-workflow-submit">
-        <span class="weekly-status-pill is-${escapeHtml(status)}">${escapeHtml(weeklyStatusLabel(status))}</span>
-        ${canSubmit ? `<button type="button" class="button button-primary" data-weekly-action="submit">${escapeHtml(submitLabel)}</button>` : ""}
-      </div>
-    </div>`;
+    const weeks = Array.isArray(workflow?.unsubmittedWeeks) ? workflow.unsubmittedWeeks : [];
+    if (!weeks.length) return '<div class="weekly-submission-empty"><strong>No entries are ready to submit.</strong><span>New or returned entries will appear here by week.</span></div>';
+    const totalEntries = weeks.reduce((sum, week) => sum + Number(week?.recordCount || 0), 0);
+    const rows = weeks.map((week) => {
+      const recordCount = Number(week?.recordCount || 0);
+      return `<article class="weekly-submission-row"><div class="weekly-submission-week"><span class="weekly-eyebrow">Week</span><strong>${escapeHtml(weeklyRangeLabel(week.weekStart, week.weekEnd))}</strong></div><div class="weekly-workflow-metrics"><div><strong>${Number(week.timeHours || 0).toFixed(1)}h</strong><span>Time entered</span></div><div><strong>${formatSummaryCurrency(Number(week.expenseAmount || 0))}</strong><span>Expenses</span></div><div><strong>${recordCount}</strong><span>Entries</span></div></div><button type="button" class="button button-primary" data-weekly-submit-week="${escapeHtml(week.weekStart)}">Submit ${recordCount} entr${recordCount === 1 ? "y" : "ies"}</button></article>`;
+    }).join("");
+    return `<div class="weekly-submission-list"><div class="weekly-submission-bulk-action"><span>${weeks.length} week${weeks.length === 1 ? "" : "s"} ready for submission</span><button type="button" class="button button-primary" data-weekly-action="submit_all">Submit all ${totalEntries} entr${totalEntries === 1 ? "y" : "ies"}</button></div><div class="weekly-submission-rows">${rows}</div></div>`;
   }
 
   function weeklyReviewsMarkup(workflow) {
@@ -6759,28 +6738,25 @@
         return;
       }
       const action = event.target.closest("[data-weekly-action]")?.dataset.weeklyAction;
-      if (action === "submit") { await submitSelectedWeek(); render(); return; }
+      if (action === "submit_all") { await submitWeeklyWeeks((state.weeklyWorkflow?.unsubmittedWeeks || []).map((week) => week.weekStart)); render(); return; }
       if (action === "approve_all") { await approveAllWeeklyPackages(); render(); return; }
-      if (action === "previous" || action === "next") {
-        state.weeklyWeekStart = shiftWeeklyMonday(state.weeklyWorkflow?.weekStart || weeklyMonday(today), action === "previous" ? -1 : 1);
-        state.weeklyWorkflow = null;
-        await loadWeeklyWorkflow(true);
-        render();
-        return;
-      }
+      const submitButton = event.target.closest("[data-weekly-submit-week]");
+      if (submitButton) { await submitWeeklyWeeks([submitButton.dataset.weeklySubmitWeek]); render(); return; }
       const reviewButton = event.target.closest("[data-weekly-package][data-weekly-decision]");
       if (reviewButton) { await reviewWeeklyPackage(reviewButton.dataset.weeklyPackage, reviewButton.dataset.weeklyDecision); render(); }
     });
     render();
   }
 
-  async function submitSelectedWeek() {
-    const workflow = state.weeklyWorkflow;
-    if (!workflow || state.weeklyWorkflowLoading) return;
+  async function submitWeeklyWeeks(weekStarts) {
+    const weeks = [...new Set((Array.isArray(weekStarts) ? weekStarts : []).filter(Boolean))];
+    const summaries = Array.isArray(state.weeklyWorkflow?.unsubmittedWeeks) ? state.weeklyWorkflow.unsubmittedWeeks : [];
+    const entryCount = summaries.filter((week) => weeks.includes(week.weekStart)).reduce((sum, week) => sum + Number(week.recordCount || 0), 0);
+    if (!weeks.length || state.weeklyWorkflowLoading) return;
     const dialog = await appDialog({
-      title: "Submit this week?",
-      message: `${Number(workflow.ownTotals?.unsubmittedRecordCount || 0)} new entr${Number(workflow.ownTotals?.unsubmittedRecordCount || 0) === 1 ? "y" : "ies"} will be submitted. Entries submitted earlier are unchanged. Project entries will be routed to the responsible Project Leads.`,
-      confirmText: "Submit entries",
+      title: weeks.length === 1 ? "Submit this week?" : "Submit all weeks?",
+      message: `${entryCount} new entr${entryCount === 1 ? "y" : "ies"} across ${weeks.length} week${weeks.length === 1 ? "" : "s"} will be submitted. Entries submitted earlier are unchanged. Project entries will be routed to the responsible Project Leads.`,
+      confirmText: weeks.length === 1 ? "Submit entries" : "Submit all entries",
       cancelText: "Cancel",
       textarea: true,
       defaultValue: "",
@@ -6789,11 +6765,13 @@
     try {
       state.weeklyWorkflowLoading = true;
       renderWeeklyWorkflow();
-      await mutatePersistentState("submit_week", { weekStart: workflow.weekStart, note: dialog.value }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
+      for (const weekStart of weeks) {
+        await mutatePersistentState("submit_week", { weekStart, note: dialog.value }, { skipHydrate: true, returnState: false, skipSettingsMetadataReload: true });
+      }
       state.weeklyWorkflow = null;
       state.weeklyWorkflowLoading = false;
       await loadWeeklyWorkflow(true);
-      feedback("New entries submitted for approval.", false);
+      feedback(`${weeks.length === 1 ? "New entries submitted" : "All entries submitted"} for approval.`, false);
     } catch (error) {
       state.weeklyWorkflowLoading = false;
       renderWeeklyWorkflow();
