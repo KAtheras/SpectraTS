@@ -1599,6 +1599,11 @@ body[data-theme="dark"] .app-topbar {
   overflow: visible;
 }
 
+#app-refresh .inbox-button-icon {
+  width: 22px;
+  height: 22px;
+}
+
 .settings-gear-button {
   border: none;
   background: transparent;
