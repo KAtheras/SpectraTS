@@ -1952,6 +1952,21 @@ body[data-theme="dark"] .mobile-tabbar {
 #inputs-view .inputs-project-filter {
   display: inline-flex;
   min-width: min(260px, 34vw);
+  position: relative;
+}
+
+#inputs-view .inputs-project-filter::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--muted);
+  transform: translateY(-30%);
+  pointer-events: none;
 }
 
 #inputs-view .inputs-project-filter select {
@@ -1963,6 +1978,7 @@ body[data-theme="dark"] .mobile-tabbar {
   color: var(--ink);
   font: inherit;
   padding: 6px 30px 6px 10px;
+  appearance: none;
 }
 
 .input-switch-action {
