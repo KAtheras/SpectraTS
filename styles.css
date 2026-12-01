@@ -1949,6 +1949,22 @@ body[data-theme="dark"] .mobile-tabbar {
   font-size: 0.9rem;
 }
 
+#inputs-view .inputs-project-filter {
+  display: inline-flex;
+  min-width: min(260px, 34vw);
+}
+
+#inputs-view .inputs-project-filter select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  padding: 6px 30px 6px 10px;
+}
+
 .input-switch-action {
   margin-left: 0;
   white-space: nowrap;
@@ -7239,6 +7255,10 @@ body[data-theme="dark"] #inputs-view .input-row-body[data-saved="true"] .cell-ac
   .weekly-action-bar {
     width: 100%;
     margin-left: 0;
+  }
+
+  #inputs-view .inputs-project-filter {
+    min-width: min(100%, 280px);
   }
 }
 

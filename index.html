@@ -115,6 +115,12 @@
                 </button>
                 <div class="acting-as-menu" id="acting-as-menu" role="menu" hidden></div>
               </div>
+              <button class="inbox-button" id="app-refresh" type="button" aria-label="Refresh page" title="Refresh page">
+                <svg class="inbox-button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M20 12a8 8 0 1 1-2.35-5.65" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                  <path d="M20 5v5h-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
               <button class="inbox-button" id="inbox-open" type="button" aria-label="Inbox">
                 <svg class="inbox-button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path
@@ -132,12 +138,6 @@
                   />
                 </svg>
                 <span class="inbox-button-badge" id="inbox-unread-badge" hidden></span>
-              </button>
-              <button class="inbox-button" id="app-refresh" type="button" aria-label="Refresh page" title="Refresh page">
-                <svg class="inbox-button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20 11a8 8 0 1 0 2.1 5.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-                  <path d="M20 4.5V11h-6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
               </button>
               <button class="inbox-button settings-gear-button" id="settings-open" type="button" aria-label="Open settings" title="Settings">
                 <svg class="inbox-button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -198,6 +198,10 @@
             <button type="button" data-input-type="time" aria-label="Enter Time" aria-pressed="true">Time</button>
             <button type="button" data-input-type="expenses" aria-label="Enter Expenses" aria-pressed="false">Expenses</button>
           </div>
+          <label class="inputs-project-filter">
+            <span class="sr-only">Filter by project</span>
+            <select id="inputs-project-filter" aria-label="Filter inputs by project"></select>
+          </label>
           <div class="weekly-action-bar" id="weekly-action-bar" aria-live="polite"></div>
           <p id="inputs-feedback" class="feedback inputs-header-feedback" aria-live="polite"></p>
         </div>

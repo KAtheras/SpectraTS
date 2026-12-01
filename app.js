@@ -390,6 +390,7 @@
     inputsView: document.getElementById("inputs-view"),
     inputsViewTitle: document.getElementById("inputs-view-title"),
     inputsSwitchAction: document.getElementById("inputs-switch-action"),
+    inputsProjectFilter: document.getElementById("inputs-project-filter"),
     weeklyActionBar: document.getElementById("weekly-action-bar"),
     inputsPanelTime: document.getElementById("inputs-panel-time"),
     inputsPanelExpenses: document.getElementById("inputs-panel-expenses"),
@@ -4093,6 +4094,7 @@
     mobileClientsView: "list", // "list" | "detail"
     mobileMembersView: "list", // "list" | "detail"
     inputSubtab: "time", // "time" | "expenses"
+    inputsProjectFilter: "",
     weeklyWorkflow: null,
     weeklyWorkflowLoading: false,
     weeklyWorkflowError: "",
@@ -7650,7 +7652,7 @@
     refs.inputsTimeMonthHistory.style.setProperty("--calendar-weeks", String(calendarWeeks));
     refs.inputsTimeMonthHistory.style.setProperty("--calendar-height", `${61 + 68 * calendarWeeks}px`);
     const entries = (state.inputsEntries || []).filter(
-      (entry) => `${entry?.date || ""}`.slice(0, 7) === monthKey
+      (entry) => `${entry?.date || ""}`.slice(0, 7) === monthKey && inputsProjectFilterMatches(entry)
     );
     const entriesByDate = new Map();
     entries.forEach((entry) => {
@@ -7758,7 +7760,7 @@
     refs.inputsExpenseMonthHistory.style.setProperty("--calendar-height", `${61 + 68 * calendarWeeks}px`);
     const expenses = (state.inputsExpenses || []).filter((expense) => {
       const expenseDate = isValidDateString(expense?.expenseDate) ? expense.expenseDate : expense?.date;
-      return `${expenseDate || ""}`.slice(0, 7) === monthKey;
+      return `${expenseDate || ""}`.slice(0, 7) === monthKey && inputsProjectFilterMatches(expense);
     });
     const expensesByDate = new Map();
     expenses.forEach((expense) => {
@@ -7878,6 +7880,33 @@
       decodeURIComponent(text.slice(0, splitAt) || ""),
       decodeURIComponent(text.slice(splitAt + 2) || ""),
     ];
+  }
+
+  function inputsProjectFilterMatches(record) {
+    const selection = String(state.inputsProjectFilter || "").trim();
+    if (!selection) return true;
+    const [client, project] = decodeInputsTimeCombo(selection);
+    const recordClient = String(record?.client || record?.clientName || "").trim();
+    const recordProject = String(record?.project || record?.projectName || "").trim();
+    return recordClient === client && recordProject === project;
+  }
+
+  function syncInputsProjectFilter() {
+    if (!refs.inputsProjectFilter) return;
+    const projects = assignedProjectTuplesForCurrentUser();
+    const options = projects.map((item) => ({
+      value: encodeInputsTimeCombo(item.client, item.project),
+      label: `${item.client} / ${item.project}`,
+    }));
+    const validValues = new Set(options.map((option) => option.value));
+    if (state.inputsProjectFilter && !validValues.has(state.inputsProjectFilter)) {
+      state.inputsProjectFilter = "";
+    }
+    refs.inputsProjectFilter.innerHTML = [
+      '<option value="">All projects</option>',
+      ...options.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`),
+    ].join("");
+    refs.inputsProjectFilter.value = state.inputsProjectFilter;
   }
 
   function readLastInputsClientProjectCombo() {
@@ -11785,6 +11814,7 @@
     }
 
     if (view === "inputs") {
+      syncInputsProjectFilter();
       if (state.inputSubtab === "time") {
         syncInputsTimeRow();
         renderInputsTimeMonthHistory();
@@ -12591,6 +12621,10 @@
       render();
     });
   }
+  refs.inputsProjectFilter?.addEventListener("change", function () {
+    state.inputsProjectFilter = String(refs.inputsProjectFilter.value || "");
+    render();
+  });
   refs.inputsTimeMonthHistory?.addEventListener("click", async function (event) {
     const shiftButton = event.target.closest("[data-inputs-month-shift]");
     if (shiftButton) {
