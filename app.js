@@ -381,6 +381,7 @@
     navEntriesMobile: document.getElementById("nav-entries-mobile"),
     navAnalyticsMobile: document.getElementById("nav-analytics-mobile"),
     inboxOpen: document.getElementById("inbox-open"),
+    appRefresh: document.getElementById("app-refresh"),
     inboxUnreadBadge: document.getElementById("inbox-unread-badge"),
     clientsPage: document.getElementById("clients-page"),
     usersPage: document.getElementById("members-page"),
@@ -12578,6 +12579,9 @@
       refreshInboxItems();
     });
   }
+  refs.appRefresh?.addEventListener("click", function () {
+    window.location.reload();
+  });
   if (refs.inputsSwitchAction) {
     refs.inputsSwitchAction.addEventListener("click", function (event) {
       const button = event.target.closest("[data-input-type]");
