@@ -7618,12 +7618,8 @@
 
   function formatSummaryHours(value) {
     const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric <= 0) return "0h";
-    const rounded = Math.round(numeric * 10) / 10;
-    if (Number.isInteger(rounded)) {
-      return `${rounded.toFixed(0)}h`;
-    }
-    return `${rounded.toFixed(1)}h`;
+    if (!Number.isFinite(numeric) || numeric <= 0) return "0.00h";
+    return `${numeric.toFixed(2)}h`;
   }
 
   function formatSummaryCurrency(value) {
