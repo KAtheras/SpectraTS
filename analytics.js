@@ -517,7 +517,7 @@
 
   function formatHours(value) {
     const n = toNumber(value);
-    return `${n.toFixed(2)}h`;
+    return n > 0 ? `${n.toFixed(2)}h` : "—";
   }
 
   function wrapTwoLineLabel(text, maxCharsPerLine) {

@@ -127,7 +127,7 @@
       chips.push(`Search: ${state.filters.search.trim()}`);
     }
 
-    refs.filterTotalHours.textContent = `Total hours: ${totalHours.toFixed(2)}`;
+    refs.filterTotalHours.textContent = `Total hours: ${totalHours > 0 ? totalHours.toFixed(2) : "—"}`;
 
     refs.activeFilters.hidden = chips.length === 0;
     refs.activeFilters.innerHTML = chips
@@ -327,7 +327,7 @@
             <td class="${isInternalRow ? "entry-cell-truncate" : ""}"${
               isInternalRow ? ` title="${escapeHtml(projectLabel)}"` : ""
             }>${escapeHtml(projectLabel)}</td>
-            <td>${entry.hours.toFixed(2)}</td>
+            <td>${entry.hours > 0 ? entry.hours.toFixed(2) : "—"}</td>
             <td>
               ${billableMarkup}
             </td>

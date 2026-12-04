@@ -216,6 +216,7 @@
               const percentCompleteDisplay = hasPercentComplete
                 ? `${Number(rawPercentComplete).toFixed(2).replace(/\.?0+$/, "")}%`
                 : "—";
+              const loggedHours = projectHours(selectedClient, project);
 
               return `
               <article
@@ -242,7 +243,7 @@
                       <span class="catalog-project-title-wrap">
                         <span class="catalog-item-title">${escapeHtml(project)}</span>
                         <small class="catalog-item-title-meta">${escapeHtml(
-                          `${projectHours(selectedClient, project).toFixed(2)}h logged`
+                          loggedHours > 0 ? `${loggedHours.toFixed(2)}h logged` : "—"
                         )}</small>
                         ${projectIsClosedOut ? '<small class="catalog-item-title-meta">Closed out</small>' : ""}
                       </span>

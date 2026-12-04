@@ -543,7 +543,7 @@
     if (key === "project_lead_id") return userNameById(value) || value;
     if (key === "event_type") return formatEventType(value);
     if (key === "date") return formatDisplayDate(String(value || ""));
-    if (key === "hours") return Number(value).toFixed(2);
+    if (key === "hours") return Number(value) > 0 ? Number(value).toFixed(2) : "—";
     if (key === "amount") return Number.isFinite(Number(value)) ? `$${Number(value).toFixed(2)}` : value;
     if (key === "user_id") return userNameById(value) || value;
     if (key === "project_id") return projectNameById(value) || value;

@@ -6572,7 +6572,7 @@
           : "";
         const valueText =
           itemType === "time"
-            ? `${Number(item?.hours || 0).toFixed(2)}h`
+            ? formatSummaryHours(item?.hours)
             : `$${Number(item?.amount || 0).toFixed(2)}`;
         const deletedAtText = formatDateTimeLocal(item?.deletedAt || "");
         const description = itemType === "time"
@@ -7618,7 +7618,7 @@
 
   function formatSummaryHours(value) {
     const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric <= 0) return "0.00h";
+    if (!Number.isFinite(numeric) || numeric <= 0) return "—";
     return `${numeric.toFixed(2)}h`;
   }
 
