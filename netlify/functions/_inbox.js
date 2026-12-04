@@ -43,7 +43,7 @@ function buildInboxMessage(type, data = {}) {
 
   if (type === "time_entry_created") {
     const hours = Number(data.hours);
-    const hoursLabel = Number.isFinite(hours) && hours > 0 ? ` (${hours}h)` : "";
+    const hoursLabel = Number.isFinite(hours) && hours > 0 ? ` (${formatHoursCompact(hours)}h)` : "";
     const datePart = dateLabel ? ` on ${dateLabel}` : "";
     return `${actorName} created a time entry for ${projectLabel}${datePart}${hoursLabel}.`;
   }
@@ -176,9 +176,8 @@ function parseJsonObject(value) {
 
 function formatHoursCompact(value) {
   const numeric = Number(value);
-  if (!Number.isFinite(numeric) || numeric <= 0) return "0";
-  const rounded = Math.round(numeric * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  if (!Number.isFinite(numeric) || numeric <= 0) return "0.00";
+  return numeric.toFixed(2);
 }
 
 function normalizeDigestDate(value) {
@@ -280,7 +279,7 @@ function buildTimeDigestDeepLink({
     digest: {
       digestDate,
       entryCount,
-      totalHours: Math.round(Number(totalHours || 0) * 10) / 10,
+      totalHours: Math.round(Number(totalHours || 0) * 100) / 100,
       distinctMembers: sortedMembers.length,
       distinctProjects: sortedProjects.length,
       members: sortedMembers,
