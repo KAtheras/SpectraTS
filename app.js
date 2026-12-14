@@ -6879,12 +6879,23 @@
     }
     if (view === "entries") {
       loadWeeklyWorkflow();
+      loadDefaultEntriesResults();
     }
     if ((view === "settings" || view === "members") && previousView !== view && !state.settingsMetadataLoaded) {
       loadSettingsMetadata(true, { deferRender: true });
       return;
     }
     render();
+  }
+
+  function loadDefaultEntriesResults() {
+    if (state.entriesSubtab === "deleted") return;
+
+    const recordType = state.entriesSubtab === "expenses" ? "expenses" : "entries";
+    if (state.resultsApplied[recordType]) return;
+
+    state.resultsApplied[recordType] = true;
+    loadVisibleRecords(recordType);
   }
 
   window.setView = setView;
@@ -16375,6 +16386,9 @@
 
     syncFilterCatalogsUI(state.filters);
     resetForm();
+    if (state.currentView === "entries") {
+      loadDefaultEntriesResults();
+    }
     render();
     if (state.currentView === "inputs") {
       loadInputsRecords(state.inputSubtab === "expenses" ? "expenses" : "entries");
